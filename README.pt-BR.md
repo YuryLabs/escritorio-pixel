@@ -2,7 +2,7 @@
 
 # Escritório Pixel
 
-Um **estúdio em pixel art em tempo real** projetado para tablets antigos (**iPad 2 / iOS 9.3.5 / Safari 9**), mostrando suas sessões locais de IA (**Qoder**, **Antigravity** e **Claude Code**) trabalhando nas mesas a partir de um servidor Node.js leve.
+Um **estúdio em pixel art em tempo real**, super leve e feito para rodar liso até em **tablets antigos, celulares parados ou qualquer segunda tela**, mostrando suas sessões locais de IA (**Qoder**, **Antigravity** e **Claude Code**) trabalhando nas mesas a partir de um servidor Node.js enxuto.
 
 ![Escritório Pixel — prévia ao vivo do estúdio](docs/preview.png)
 
@@ -15,8 +15,8 @@ Um **estúdio em pixel art em tempo real** projetado para tablets antigos (**iPa
 ## Funcionalidades
 
 - **Zero dependências externas:** construído apenas com módulos nativos do Node.js (`node:sqlite`, `http`, `fs`, `zlib`, `crypto`). Não precisa de `npm install`.
-- **Feito para tablets antigos (iPad 2 / iOS 9.3.5 / Safari 9):** frontend em Canvas ES5 puro, cache de sprites pré-renderizados, `ETag` + compressão `gzip` e reconexão automática (`ping`/`pong` + `bootId`/`assets`) ao reiniciar ou suspender o PC.
-- **3 agentes de código suportados:** **Qoder** (SQLite read-only + 10 eventos de hook), **Antigravity** (anotações/tarefas locais + 4 eventos de hook) e **Claude Code** (9 eventos de hook + simulador gratuito `node tools/simulate-claude.js` para testar ao vivo sem gastar créditos).
+- **Super leve e feito para tablets antigos:** frontend em Canvas ES5 puro, cache de sprites pré-renderizados, cadência adaptativa de quadros, `ETag` + compressão `gzip` e reconexão automática (`ping`/`pong` + `bootId`/`assets`) ao reiniciar ou suspender o PC.
+- **3 agentes de código suportados:** **Qoder** (SQLite read-only + 10 eventos de hook), **Antigravity** (anotações/tarefas locais + 4 eventos de hook) e **Claude Code** (9 eventos de hook).
 - **7 vistas panorâmicas na janela (dia / amanhecer / entardecer / noite):** Niterói / Baía de Guanabara, Tóquio / Monte Fuji, Paris / Torre Eiffel, Nova York / Manhattan, Egito / Pirâmides de Gizé, Espaço Sideral e Parede Fechada.
 - **5 temas e 3 idiomas na interface:** `pt-BR`, `en` e `es` trocados ao vivo pelo `/config` (`tokyo-night`, `midnight`, `nord`, `amber-dark`, `light`).
 - **Painel de Controle Web (`/config`):** QR Code SVG instantâneo (`http://<seu-pc>.local:3000/`), alertas Web Audio no tablet, botão de Modo Demonstração ao vivo, status dos hooks em somente leitura, limpeza de mesas paradas e expiração inteligente de `attention` (5 min / visualizado) e `error` (10 min / visualizado).
@@ -35,11 +35,7 @@ Um **estúdio em pixel art em tempo real** projetado para tablets antigos (**iPa
    node server.js          # modo ao vivo (porta 3000)
    node server.js --demo   # modo demonstração sem ler o disco
    ```
-   Para testar o Claude Code ao vivo sem gastar créditos:
-   ```bash
-   node tools/simulate-claude.js
-   ```
-3. **Abra no iPad / Tablet:** acesse `http://localhost:3000/config` no PC e escaneie o QR Code (ou abra `http://<seu-pc>.local:3000/`).
+3. **Abra no tablet ou segunda tela:** acesse `http://localhost:3000/config` no PC e escaneie o QR Code (ou abra `http://<seu-pc>.local:3000/`).
 4. **Inicialização automática opcional no Windows** (cria um atalho na pasta Inicializar):
    ```powershell
    powershell -ExecutionPolicy Bypass -File tools/install-startup.ps1

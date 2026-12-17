@@ -2,7 +2,7 @@
 
 # Escritório Pixel
 
-A real-time **pixel art AI studio** designed for legacy tablets (**iPad 2 / iOS 9.3.5 / Safari 9**), showing your local AI coding sessions (**Qoder**, **Antigravity**, and **Claude Code**) working at their desks from a lightweight Node.js server.
+A real-time **pixel art AI studio** designed to be ultra-lightweight and run smoothly on **old/legacy tablets, spare phones, or any second screen**, showing your local AI coding sessions (**Qoder**, **Antigravity**, and **Claude Code**) working at their desks from a minimal Node.js server.
 
 ![Escritório Pixel — live studio preview](docs/preview.png)
 
@@ -15,8 +15,8 @@ A real-time **pixel art AI studio** designed for legacy tablets (**iPad 2 / iOS 
 ## Features
 
 - **Zero external dependencies:** built strictly with native Node.js modules (`node:sqlite`, `http`, `fs`, `zlib`, `crypto`). No `npm install` required.
-- **Built for legacy tablets (iPad 2 / iOS 9.3.5 / Safari 9):** pure ES5 Canvas frontend, sprite baking cache, `ETag` + `gzip` compression, and automatic reconnection (`ping`/`pong` + `bootId`/`assets`) across PC reboots or sleep.
-- **3 AI coding agents supported:** **Qoder** (SQLite read-only + 10 hook events), **Antigravity** (local annotations/tasks + 4 hook events), and **Claude Code** (9 hook events + a free hook simulator `node tools/simulate-claude.js` to test live without spending API credits).
+- **Ultra-lightweight & built for old/legacy tablets:** pure ES5 Canvas frontend, sprite baking cache, adaptive frame pacing, `ETag` + `gzip` compression, and automatic reconnection (`ping`/`pong` + `bootId`/`assets`) across PC reboots or sleep.
+- **3 AI coding agents supported:** **Qoder** (SQLite read-only + 10 hook events), **Antigravity** (local annotations/tasks + 4 hook events), and **Claude Code** (9 hook events).
 - **7 panoramic window views (day / dawn / dusk / night):** Niterói / Guanabara Bay, Tokyo / Mount Fuji, Paris / Eiffel Tower, New York / Manhattan, Egypt / Pyramids of Giza, Deep Space, and Closed Wall.
 - **5 themes & 3 UI languages:** `pt-BR`, `en`, and `es` switched live from `/config` (`tokyo-night`, `midnight`, `nord`, `amber-dark`, `light`).
 - **Web Control Panel (`/config`):** instant SVG QR Code (`http://<your-pc>.local:3000/`), Web Audio alerts on tablet, live Demo Mode toggle, read-only hook status, idle desk cleanup, and smart `attention` (5 min / viewed) & `error` (10 min / viewed) expiration.
@@ -35,11 +35,7 @@ A real-time **pixel art AI studio** designed for legacy tablets (**iPad 2 / iOS 
    node server.js          # live mode (port 3000)
    node server.js --demo   # demo mode without reading disk
    ```
-   To test Claude Code live without API credits:
-   ```bash
-   node tools/simulate-claude.js
-   ```
-3. **Open on iPad / Tablet:** visit `http://localhost:3000/config` on your PC and scan the QR Code (or open `http://<your-pc>.local:3000/`).
+3. **Open on your tablet or second screen:** visit `http://localhost:3000/config` on your PC and scan the QR Code (or open `http://<your-pc>.local:3000/`).
 4. **Optional Windows auto-start** (adds a shortcut in your Startup folder):
    ```powershell
    powershell -ExecutionPolicy Bypass -File tools/install-startup.ps1
