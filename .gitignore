@@ -1,0 +1,11 @@
+config/room.json
+config/settings.json
+/preview.png
+.superpowers/
+*.bak*
+*.log
+*.tmp
+node_modules/
+referencias/
+docs/superpowers/
+docs/plans/

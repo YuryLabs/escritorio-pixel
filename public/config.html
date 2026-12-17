@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Escritório Pixel — Configurações</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #161822;
+    --card: #1f2335;
+    --border: #2f354d;
+    --text: #c0caf5;
+    --muted: #7882a8;
+    --accent: #7aa2f7;
+    --accent2: #bb9af7;
+    --amber: #e0af68;
+    --green: #73daca;
+    --danger: #f7768e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 48px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 22px; color: #fff; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover { border-color: var(--accent); color: #fff; }
+  .btn.primary { background: var(--accent); color: #11131c; border-color: var(--accent); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.warn { border-color: #5c482c; color: var(--amber); }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+  }
+  .card h2 {
+    margin: 0 0 12px;
+    font-size: 15px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+  }
+  .qr-box {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  #qr {
+    background: #fff;
+    padding: 8px;
+    border-radius: 8px;
+    width: 136px;
+    height: 136px;
+    flex-shrink: 0;
+  }
+  #qr svg { width: 100%; height: 100%; display: block; }
+  .url-pill {
+    font-family: Consolas, monospace;
+    font-size: 13px;
+    background: #141622;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    word-break: break-all;
+    margin: 6px 0;
+    color: var(--green);
+  }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(47, 53, 77, 0.45);
+  }
+  .row:last-child { border-bottom: 0; }
+  .row label { font-size: 14px; font-weight: 500; }
+  .row small { display: block; color: var(--muted); font-size: 12px; }
+  select, input[type="number"] {
+    background: #141622;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  input[type="number"] { width: 78px; }
+  input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+  .hooks { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #141622;
+    border: 1px solid var(--border);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--green); }
+  .dot.warn { background: var(--amber); }
+  #toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #141622;
+    border: 1px solid var(--green);
+    color: var(--green);
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  #toast.show { opacity: 1; }
+  #toast.err { border-color: var(--danger); color: var(--danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Escritório Pixel</h1>
+      <div class="sub" data-i18n="headerSub">Painel de controle e customização para o iPad 2 / tablet</div>
+    </div>
+    <div class="actions">
+      <select id="lang" aria-label="Idioma / Language">
+        <option value="pt-BR">Português (BR)</option>
+        <option value="en">English</option>
+        <option value="es">Español</option>
+      </select>
+      <a class="btn primary" href="/" target="_blank" rel="noopener" data-i18n="openLive">Abrir sala ao vivo</a>
+      <button class="btn" id="btnReset" type="button" data-i18n="btnReset">Restaurar padrões</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2 data-i18n="cardTabletTitle">Abrir no iPad / Tablet</h2>
+      <div class="qr-box">
+        <div id="qr"></div>
+        <div style="flex:1; min-width: 180px;">
+          <div class="sub" data-i18n="urlHint">Endereço recomendado (sobrevive a troca de IP):</div>
+          <div class="url-pill" id="mainUrl">Carregando...</div>
+          <div class="actions" style="margin-top:8px;">
+            <button class="btn" id="btnCopy" type="button" data-i18n="btnCopy">Copiar endereço</button>
+          </div>
+          <div class="sub" id="altUrls" style="margin-top:8px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="cardAgentsTitle">Agentes e Ações</h2>
+      <div class="sub" data-i18n="hooksHint">Status dos hooks instalados nesta máquina (somente leitura):</div>
+      <div class="hooks" id="hooksList">
+        <span class="badge"><span class="dot"></span><span data-i18n="loading">Carregando...</span></span>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <div>
+          <label for="demoToggle" data-i18n="demoLabel">Modo demonstração ao vivo</label>
+          <small data-i18n="demoSmall">Mostra chats fictícios animados para testar sem usar tokens</small>
+        </div>
+        <input type="checkbox" id="demoToggle">
+      </div>
+      <div class="row">
+        <div>
+          <label data-i18n="clearLabel">Limpar mesas paradas agora</label>
+          <small data-i18n="clearSmall">Remove mesas ociosas ou já respondidas, mantendo as ativas</small>
+        </div>
+        <button class="btn warn" id="btnClear" type="button" data-i18n="btnClear">Limpar agora</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="cardLookTitle">Aparência</h2>
+      <div class="row">
+        <div><label for="theme" data-i18n="themeLabel">Tema de cores</label><small data-i18n="themeSmall">Aplicado imediatamente na tela do iPad</small></div>
+        <select id="theme">
+          <option value="tokyo-night" data-i18n="themeTokyo">Tokyo Night (padrão)</option>
+          <option value="midnight" data-i18n="themeMidnight">Midnight (extra escuro)</option>
+          <option value="nord" data-i18n="themeNord">Nord</option>
+          <option value="amber-dark" data-i18n="themeAmber">Amber Dark (quente)</option>
+          <option value="light" data-i18n="themeLight">Claro suave</option>
+        </select>
+      </div>
+      <div class="row">
+        <div><label for="windowView" data-i18n="viewLabel">Vista da janela</label><small data-i18n="viewSmall">Paisagem ao fundo da sala</small></div>
+        <select id="windowView">
+          <option value="niteroi" data-i18n="viewNiteroi">Niterói / Baía de Guanabara</option>
+          <option value="tokyo" data-i18n="viewTokyo">Tóquio / Monte Fuji</option>
+          <option value="paris" data-i18n="viewParis">Paris / Torre Eiffel</option>
+          <option value="nyc" data-i18n="viewNyc">Nova York / Manhattan</option>
+          <option value="cairo" data-i18n="viewCairo">Egito / Pirâmides de Gizé</option>
+          <option value="space" data-i18n="viewSpace">Espaço sideral</option>
+          <option value="none" data-i18n="viewNone">Parede fechada (sem janela)</option>
+        </select>
+      </div>
+      <div class="row">
+        <div><label for="nightDim" data-i18n="nightDimLabel">Escurecimento noturno extra</label><small data-i18n="nightDimSmall">Reduz o brilho da sala no horário escolhido</small></div>
+        <input type="checkbox" id="nightDim">
+      </div>
+      <div class="row">
+        <div><label for="nightDimStart" data-i18n="nightHoursLabel">Horário do escurecimento</label><small data-i18n="nightHoursSmall">Início e fim (0–23h)</small></div>
+        <div>
+          <input type="number" id="nightDimStart" min="0" max="23"> <span data-i18n="toWord">às</span>
+          <input type="number" id="nightDimEnd" min="0" max="23">h
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="cardBehaviorTitle">Comportamento e Sons</h2>
+      <div class="row">
+        <div><label for="restoreMin" data-i18n="restoreLabel">Ao reiniciar o PC</label><small data-i18n="restoreSmall">Restaurar conversas recentes ou zerar tudo</small></div>
+        <select id="restoreMin">
+          <option value="0" data-i18n="restore0">Zerar todas as mesas</option>
+          <option value="15" data-i18n="restore15">Manter últimos 15 min</option>
+          <option value="30" data-i18n="restore30">Manter últimos 30 min</option>
+          <option value="60" data-i18n="restore60">Manter última 1 hora</option>
+          <option value="120" data-i18n="restore120">Manter últimas 2 horas</option>
+        </select>
+      </div>
+      <div class="row">
+        <div><label for="idleExpireMin" data-i18n="expireLabel">Limpeza automática parada</label><small data-i18n="expireSmall">Remove mesa ociosa após X minutos sem atividade</small></div>
+        <select id="idleExpireMin">
+          <option value="0" data-i18n="expire0">Nunca</option>
+          <option value="15" data-i18n="expire15">Após 15 min</option>
+          <option value="30" data-i18n="expire30">Após 30 min</option>
+          <option value="60" data-i18n="expire60">Após 1 hora</option>
+          <option value="120" data-i18n="expire120">Após 2 horas</option>
+        </select>
+      </div>
+      <div class="row">
+        <div><label for="dozeSec" data-i18n="dozeLabel">Tempo para cochilar (s)</label><small data-i18n="dozeSmall">Segundos parado antes do "zzz"</small></div>
+        <input type="number" id="dozeSec" min="5" max="600">
+      </div>
+      <div class="row">
+        <div><label for="wanderSec" data-i18n="wanderLabel">Tempo para passear (s)</label><small data-i18n="wanderSmall">Segundos parado antes de levantar da mesa</small></div>
+        <input type="number" id="wanderSec" min="30" max="3600">
+      </div>
+      <div class="row">
+        <div><label for="soundMode" data-i18n="soundLabel">Sons no iPad</label><small data-i18n="soundSmall">Toca após o primeiro toque na tela (regra do iOS)</small></div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="soundMode">
+            <option value="off" data-i18n="soundOff">Desligado</option>
+            <option value="urgent" data-i18n="soundUrgent">Só atenção / erro</option>
+            <option value="all" data-i18n="soundAll">Atenção, erro e respondeu</option>
+          </select>
+          <button class="btn" id="btnSoundTest" type="button" data-i18n="btnSoundTest">Testar</button>
+        </div>
+      </div>
+      <div class="row">
+        <div><label for="showHelpers" data-i18n="helpersLabel">Mostrar subagentes e supervisores</label></div>
+        <input type="checkbox" id="showHelpers">
+      </div>
+      <div class="row">
+        <div><label for="showTokens" data-i18n="tokensLabel">Mostrar pilha de tokens</label></div>
+        <input type="checkbox" id="showTokens">
+      </div>
+      <div class="row">
+        <div><label for="showBalloons" data-i18n="balloonsLabel">Mostrar balões de status</label></div>
+        <input type="checkbox" id="showBalloons">
+      </div>
+    </section>
+  </div>
+</div>
+<div id="toast">Salvo!</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // Micro-encoder QR Code (Byte mode, nivel L, versoes 1..5 ate 106 bytes) em SVG puro.
+  var QR = (function () {
+    var EXP = new Array(512);
+    var LOG = new Array(256);
+    var v = 1;
+    for (var i = 0; i < 255; i++) {
+      EXP[i] = v;
+      EXP[i + 255] = v;
+      LOG[v] = i;
+      v <<= 1;
+      if (v & 256) v ^= 0x11d;
+    }
+    function mul(a, b) {
+      return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+    }
+    function polyMul(p, q) {
+      var res = new Array(p.length + q.length - 1).fill(0);
+      for (var i = 0; i < p.length; i++) {
+        for (var j = 0; j < q.length; j++) res[i + j] ^= mul(p[i], q[j]);
+      }
+      return res;
+    }
+    function ecGenerator(deg) {
+      var g = [1];
+      for (var i = 0; i < deg; i++) g = polyMul(g, [1, EXP[i]]);
+      return g;
+    }
+    function ecBytes(data, ecCount) {
+      var gen = ecGenerator(ecCount);
+      var msg = data.slice();
+      for (var i = 0; i < ecCount; i++) msg.push(0);
+      for (var j = 0; j < data.length; j++) {
+        var factor = msg[j];
+        if (factor !== 0) {
+          for (var k = 0; k < gen.length; k++) msg[j + k] ^= mul(gen[k], factor);
+        }
+      }
+      return msg.slice(data.length);
+    }
+    var VERSIONS = [
+      { v: 1, cap: 17, data: 19, ec: 7 },
+      { v: 2, cap: 32, data: 34, ec: 10 },
+      { v: 3, cap: 53, data: 55, ec: 15 },
+      { v: 4, cap: 78, data: 80, ec: 20 },
+      { v: 5, cap: 106, data: 108, ec: 26 }
+    ];
+    function formatBits(mask) {
+      var data = (1 << 3) | mask; // EC L = 01
+      var d = data << 10;
+      for (var i = 4; i >= 0; i--) {
+        if (d & (1 << (i + 10))) d ^= 0x537 << i;
+      }
+      return ((data << 10) | d) ^ 0x5412;
+    }
+    function maskMatch(m, r, c) {
+      if (m === 0) return (r + c) % 2 === 0;
+      if (m === 1) return r % 2 === 0;
+      if (m === 2) return c % 3 === 0;
+      if (m === 3) return (r + c) % 3 === 0;
+      if (m === 4) return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+      if (m === 5) return ((r * c) % 2 + (r * c) % 3) === 0;
+      if (m === 6) return (((r * c) % 2 + (r * c) % 3) % 2) === 0;
+      return (((r + c) % 2 + (r * c) % 3) % 2) === 0;
+    }
+    function makeMatrix(text) {
+      var bytes = Array.from(new TextEncoder().encode(text));
+      var spec = VERSIONS.find(function (x) { return bytes.length <= x.cap; });
+      if (!spec) return null;
+      var bits = [];
+      function pushBits(val, len) {
+        for (var b = len - 1; b >= 0; b--) bits.push((val >> b) & 1);
+      }
+      pushBits(4, 4);
+      pushBits(bytes.length, 8);
+      for (var i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
+      for (var t = 0; t < 4 && bits.length < spec.data * 8; t++) bits.push(0);
+      while (bits.length % 8 !== 0) bits.push(0);
+      var codewords = [];
+      for (var j = 0; j < bits.length; j += 8) {
+        var byteVal = 0;
+        for (var k = 0; k < 8; k++) byteVal = (byteVal << 1) | bits[j + k];
+        codewords.push(byteVal);
+      }
+      var pad = [0xec, 0x11];
+      for (var p = 0; codewords.length < spec.data; p++) codewords.push(pad[p & 1]);
+      var full = codewords.concat(ecBytes(codewords, spec.ec));
+
+      var n = 17 + 4 * spec.v;
+      var mat = Array.from({ length: n }, function () { return new Array(n).fill(null); });
+      var res = Array.from({ length: n }, function () { return new Array(n).fill(false); });
+
+      function putFinder(r0, c0) {
+        for (var dr = -1; dr <= 7; dr++) {
+          for (var dc = -1; dc <= 7; dc++) {
+            var r = r0 + dr, c = c0 + dc;
+            if (r < 0 || c < 0 || r >= n || c >= n) continue;
+            var dark = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6 &&
+              (dr === 0 || dr === 6 || dc === 0 || dc === 6 ||
+               (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
+            mat[r][c] = dark ? 1 : 0;
+            res[r][c] = true;
+          }
+        }
+      }
+      putFinder(0, 0);
+      putFinder(0, n - 7);
+      putFinder(n - 7, 0);
+
+      if (spec.v >= 2) {
+        var ar = n - 7, ac = n - 7;
+        for (var dr = -2; dr <= 2; dr++) {
+          for (var dc = -2; dc <= 2; dc++) {
+            var dark = Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0);
+            mat[ar + dr][ac + dc] = dark ? 1 : 0;
+            res[ar + dr][ac + dc] = true;
+          }
+        }
+      }
+      for (var x = 8; x < n - 8; x++) {
+        mat[6][x] = (x % 2 === 0) ? 1 : 0; res[6][x] = true;
+        mat[x][6] = (x % 2 === 0) ? 1 : 0; res[x][6] = true;
+      }
+      mat[4 * spec.v + 9][8] = 1; res[4 * spec.v + 9][8] = true;
+
+      for (var f = 0; f <= 8; f++) {
+        if (f !== 6) { res[8][f] = true; res[f][8] = true; }
+      }
+      for (var f2 = 0; f2 < 8; f2++) { res[8][n - 1 - f2] = true; }
+      for (var f3 = 0; f3 < 7; f3++) { res[n - 1 - f3][8] = true; }
+
+      var bitIdx = 0;
+      var totalBits = full.length * 8;
+      var dir = -1;
+      for (var col = n - 1; col > 0; col -= 2) {
+        if (col === 6) col--;
+        for (var step = 0; step < n; step++) {
+          var row = dir === -1 ? (n - 1 - step) : step;
+          for (var sub = 0; sub < 2; sub++) {
+            var cc = col - sub;
+            if (res[row][cc]) continue;
+            var bit = 0;
+            if (bitIdx < totalBits) {
+              bit = (full[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1;
+              bitIdx++;
+            }
+            mat[row][cc] = bit;
+          }
+        }
+        dir = -dir;
+      }
+
+      var best = null, bestScore = Infinity;
+      for (var m = 0; m < 8; m++) {
+        var copy = mat.map(function (row) { return row.slice(); });
+        for (var r = 0; r < n; r++) {
+          for (var c = 0; c < n; c++) {
+            if (!res[r][c] && maskMatch(m, r, c)) copy[r][c] ^= 1;
+          }
+        }
+        var fmt = formatBits(m);
+        for (var b = 0; b < 15; b++) {
+          var bit = (fmt >> b) & 1;
+          if (b < 6) copy[b][8] = bit;
+          else if (b < 8) copy[b + 1][8] = bit;
+          else copy[n - 15 + b][8] = bit;
+          if (b < 8) copy[8][n - 1 - b] = bit;
+          else if (b < 9) copy[8][7] = bit;
+          else copy[8][14 - b] = bit;
+        }
+        var score = 0;
+        for (var r2 = 0; r2 < n; r2++) {
+          var run = 1;
+          for (var c2 = 1; c2 < n; c2++) {
+            if (copy[r2][c2] === copy[r2][c2 - 1]) run++;
+            else { if (run >= 5) score += run - 2; run = 1; }
+          }
+          if (run >= 5) score += run - 2;
+        }
+        for (var c3 = 0; c3 < n; c3++) {
+          var run2 = 1;
+          for (var r3 = 1; r3 < n; r3++) {
+            if (copy[r3][c3] === copy[r3 - 1][c3]) run2++;
+            else { if (run2 >= 5) score += run2 - 2; run2 = 1; }
+          }
+          if (run2 >= 5) score += run2 - 2;
+        }
+        if (score < bestScore) { bestScore = score; best = copy; }
+      }
+      return best;
+    }
+    function toSvg(text) {
+      var m = makeMatrix(text);
+      if (!m) return '';
+      var n = m.length;
+      var paths = [];
+      for (var r = 0; r < n; r++) {
+        for (var c = 0; c < n; c++) {
+          if (m[r][c]) paths.push('M' + c + ',' + r + 'h1v1h-1z');
+        }
+      }
+      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + n + ' ' + n +
+        '" shape-rendering="crispEdges"><rect width="' + n + '" height="' + n +
+        '" fill="#fff"/><path fill="#11131c" d="' + paths.join('') + '"/></svg>';
+    }
+    return { toSvg: toSvg };
+  }());
+
+  var I18N = {
+    'pt-BR': {
+      docTitle: 'Escritório Pixel — Configurações',
+      headerSub: 'Painel de controle e customização para o iPad 2 / tablet',
+      openLive: 'Abrir sala ao vivo',
+      btnReset: 'Restaurar padrões',
+      cardTabletTitle: 'Abrir no iPad / Tablet',
+      urlHint: 'Endereço recomendado (sobrevive a troca de IP):',
+      btnCopy: 'Copiar endereço',
+      altUrlsPrefix: 'Ou por IP: ',
+      cardAgentsTitle: 'Agentes e Ações',
+      hooksHint: 'Status dos hooks instalados nesta máquina (somente leitura):',
+      loading: 'Carregando...',
+      hookActive: 'ativo',
+      hookMissing: 'sem hook',
+      hookNotFound: 'não encontrado',
+      demoLabel: 'Modo demonstração ao vivo',
+      demoSmall: 'Mostra chats fictícios animados para testar sem usar tokens',
+      clearLabel: 'Limpar mesas paradas agora',
+      clearSmall: 'Remove mesas ociosas ou já respondidas, mantendo as ativas',
+      btnClear: 'Limpar agora',
+      cardLookTitle: 'Aparência',
+      themeLabel: 'Tema de cores',
+      themeSmall: 'Aplicado imediatamente na tela do iPad',
+      themeTokyo: 'Tokyo Night (padrão)',
+      themeMidnight: 'Midnight (extra escuro)',
+      themeNord: 'Nord',
+      themeAmber: 'Amber Dark (quente)',
+      themeLight: 'Claro suave',
+      viewLabel: 'Vista da janela',
+      viewSmall: 'Paisagem ao fundo da sala',
+      viewNiteroi: 'Niterói / Baía de Guanabara',
+      viewTokyo: 'Tóquio / Monte Fuji',
+      viewParis: 'Paris / Torre Eiffel',
+      viewNyc: 'Nova York / Manhattan',
+      viewCairo: 'Egito / Pirâmides de Gizé',
+      viewSpace: 'Espaço sideral',
+      viewNone: 'Parede fechada (sem janela)',
+      nightDimLabel: 'Escurecimento noturno extra',
+      nightDimSmall: 'Reduz o brilho da sala no horário escolhido',
+      nightHoursLabel: 'Horário do escurecimento',
+      nightHoursSmall: 'Início e fim (0–23h)',
+      toWord: 'às',
+      cardBehaviorTitle: 'Comportamento e Sons',
+      restoreLabel: 'Ao reiniciar o PC',
+      restoreSmall: 'Restaurar conversas recentes ou zerar tudo',
+      restore0: 'Zerar todas as mesas',
+      restore15: 'Manter últimos 15 min',
+      restore30: 'Manter últimos 30 min',
+      restore60: 'Manter última 1 hora',
+      restore120: 'Manter últimas 2 horas',
+      expireLabel: 'Limpeza automática parada',
+      expireSmall: 'Remove mesa ociosa após X minutos sem atividade',
+      expire0: 'Nunca',
+      expire15: 'Após 15 min',
+      expire30: 'Após 30 min',
+      expire60: 'Após 1 hora',
+      expire120: 'Após 2 horas',
+      dozeLabel: 'Tempo para cochilar (s)',
+      dozeSmall: 'Segundos parado antes do "zzz"',
+      wanderLabel: 'Tempo para passear (s)',
+      wanderSmall: 'Segundos parado antes de levantar da mesa',
+      soundLabel: 'Sons no iPad',
+      soundSmall: 'Toca após o primeiro toque na tela (regra do iOS)',
+      soundOff: 'Desligado',
+      soundUrgent: 'Só atenção / erro',
+      soundAll: 'Atenção, erro e respondeu',
+      btnSoundTest: 'Testar',
+      helpersLabel: 'Mostrar subagentes e supervisores',
+      tokensLabel: 'Mostrar pilha de tokens',
+      balloonsLabel: 'Mostrar balões de status',
+      toastSaved: 'Configurações salvas e aplicadas!',
+      toastSaveErr: 'Erro ao salvar configurações',
+      toastDemoOn: 'Modo demonstração ligado',
+      toastDemoOff: 'Modo demonstração desligado',
+      toastDemoErr: 'Erro ao alternar demonstração',
+      toastCleared: '{n} mesa(s) removida(s)',
+      toastClearErr: 'Erro ao limpar sala',
+      toastSoundSent: 'Som de teste enviado ({n} tela(s) conectada(s))',
+      toastSoundErr: 'Erro ao enviar som de teste',
+      toastCopied: 'Endereço copiado!',
+      toastLoadErr: 'Não foi possível carregar as configurações'
+    },
+    en: {
+      docTitle: 'Escritório Pixel — Settings',
+      headerSub: 'Control panel and customization for iPad 2 / tablet',
+      openLive: 'Open live room',
+      btnReset: 'Reset defaults',
+      cardTabletTitle: 'Open on iPad / Tablet',
+      urlHint: 'Recommended address (survives IP changes):',
+      btnCopy: 'Copy address',
+      altUrlsPrefix: 'Or by IP: ',
+      cardAgentsTitle: 'Agents & Actions',
+      hooksHint: 'Status of hooks installed on this machine (read-only):',
+      loading: 'Loading...',
+      hookActive: 'active',
+      hookMissing: 'no hook',
+      hookNotFound: 'not found',
+      demoLabel: 'Live demo mode',
+      demoSmall: 'Shows animated sample chats to test without spending tokens',
+      clearLabel: 'Clear idle desks now',
+      clearSmall: 'Removes idle or already-answered desks, keeping active ones',
+      btnClear: 'Clear now',
+      cardLookTitle: 'Appearance',
+      themeLabel: 'Color theme',
+      themeSmall: 'Applied immediately on the iPad screen',
+      themeTokyo: 'Tokyo Night (default)',
+      themeMidnight: 'Midnight (extra dark)',
+      themeNord: 'Nord',
+      themeAmber: 'Amber Dark (warm)',
+      themeLight: 'Soft light',
+      viewLabel: 'Window view',
+      viewSmall: 'Background landscape in the room',
+      viewNiteroi: 'Niterói / Guanabara Bay',
+      viewTokyo: 'Tokyo / Mount Fuji',
+      viewParis: 'Paris / Eiffel Tower',
+      viewNyc: 'New York / Manhattan',
+      viewCairo: 'Egypt / Pyramids of Giza',
+      viewSpace: 'Outer space',
+      viewNone: 'Closed wall (no window)',
+      nightDimLabel: 'Extra night dimming',
+      nightDimSmall: 'Reduces room brightness during scheduled hours',
+      nightHoursLabel: 'Dimming schedule',
+      nightHoursSmall: 'Start and end (0–23h)',
+      toWord: 'to',
+      cardBehaviorTitle: 'Behavior & Sounds',
+      restoreLabel: 'On PC restart',
+      restoreSmall: 'Restore recent chats or clear all',
+      restore0: 'Clear all desks',
+      restore15: 'Keep last 15 min',
+      restore30: 'Keep last 30 min',
+      restore60: 'Keep last 1 hour',
+      restore120: 'Keep last 2 hours',
+      expireLabel: 'Auto-clear idle desks',
+      expireSmall: 'Removes idle desk after X inactive minutes',
+      expire0: 'Never',
+      expire15: 'After 15 min',
+      expire30: 'After 30 min',
+      expire60: 'After 1 hour',
+      expire120: 'After 2 hours',
+      dozeLabel: 'Time to doze (s)',
+      dozeSmall: 'Idle seconds before "zzz"',
+      wanderLabel: 'Time to wander (s)',
+      wanderSmall: 'Idle seconds before leaving desk',
+      soundLabel: 'iPad sounds',
+      soundSmall: 'Plays after first screen tap (iOS rule)',
+      soundOff: 'Off',
+      soundUrgent: 'Attention / error only',
+      soundAll: 'Attention, error & replied',
+      btnSoundTest: 'Test',
+      helpersLabel: 'Show subagents & supervisors',
+      tokensLabel: 'Show token stack',
+      balloonsLabel: 'Show status balloons',
+      toastSaved: 'Settings saved and applied!',
+      toastSaveErr: 'Error saving settings',
+      toastDemoOn: 'Demo mode enabled',
+      toastDemoOff: 'Demo mode disabled',
+      toastDemoErr: 'Error toggling demo mode',
+      toastCleared: '{n} desk(s) removed',
+      toastClearErr: 'Error clearing room',
+      toastSoundSent: 'Test sound sent ({n} connected screen(s))',
+      toastSoundErr: 'Error sending test sound',
+      toastCopied: 'Address copied!',
+      toastLoadErr: 'Could not load settings'
+    },
+    es: {
+      docTitle: 'Escritório Pixel — Configuración',
+      headerSub: 'Panel de control y personalización para iPad 2 / tablet',
+      openLive: 'Abrir sala en vivo',
+      btnReset: 'Restaurar valores',
+      cardTabletTitle: 'Abrir en iPad / Tablet',
+      urlHint: 'Dirección recomendada (resiste cambios de IP):',
+      btnCopy: 'Copiar dirección',
+      altUrlsPrefix: 'O por IP: ',
+      cardAgentsTitle: 'Agentes y Acciones',
+      hooksHint: 'Estado de los hooks instalados en esta máquina (solo lectura):',
+      loading: 'Cargando...',
+      hookActive: 'activo',
+      hookMissing: 'sin hook',
+      hookNotFound: 'no encontrado',
+      demoLabel: 'Modo demostración en vivo',
+      demoSmall: 'Muestra chats ficticios animados para probar sin gastar tokens',
+      clearLabel: 'Limpiar mesas inactivas ahora',
+      clearSmall: 'Quita mesas inactivas o ya respondidas, manteniendo las activas',
+      btnClear: 'Limpiar ahora',
+      cardLookTitle: 'Apariencia',
+      themeLabel: 'Tema de colores',
+      themeSmall: 'Se aplica al instante en la pantalla del iPad',
+      themeTokyo: 'Tokyo Night (predeterminado)',
+      themeMidnight: 'Midnight (extra oscuro)',
+      themeNord: 'Nord',
+      themeAmber: 'Amber Dark (cálido)',
+      themeLight: 'Claro suave',
+      viewLabel: 'Vista de la ventana',
+      viewSmall: 'Paisaje de fondo en la sala',
+      viewNiteroi: 'Niterói / Bahía de Guanabara',
+      viewTokyo: 'Tokio / Monte Fuji',
+      viewParis: 'París / Torre Eiffel',
+      viewNyc: 'Nueva York / Manhattan',
+      viewCairo: 'Egipto / Pirámides de Guiza',
+      viewSpace: 'Espacio exterior',
+      viewNone: 'Pared cerrada (sin ventana)',
+      nightDimLabel: 'Atenuación nocturna extra',
+      nightDimSmall: 'Reduce el brillo de la sala en el horario elegido',
+      nightHoursLabel: 'Horario de atenuación',
+      nightHoursSmall: 'Inicio y fin (0–23h)',
+      toWord: 'a',
+      cardBehaviorTitle: 'Comportamiento y Sonidos',
+      restoreLabel: 'Al reiniciar el PC',
+      restoreSmall: 'Restaurar chats recientes o vaciar todo',
+      restore0: 'Vaciar todas las mesas',
+      restore15: 'Mantener últimos 15 min',
+      restore30: 'Mantener últimos 30 min',
+      restore60: 'Mantener última 1 hora',
+      restore120: 'Mantener últimas 2 horas',
+      expireLabel: 'Limpieza automática inactiva',
+      expireSmall: 'Quita mesa inactiva tras X minutos sin actividad',
+      expire0: 'Nunca',
+      expire15: 'Después de 15 min',
+      expire30: 'Después de 30 min',
+      expire60: 'Después de 1 hora',
+      expire120: 'Después de 2 horas',
+      dozeLabel: 'Tiempo para dormitar (s)',
+      dozeSmall: 'Segundos inactivo antes del "zzz"',
+      wanderLabel: 'Tiempo para pasear (s)',
+      wanderSmall: 'Segundos inactivo antes de levantarse',
+      soundLabel: 'Sonidos en el iPad',
+      soundSmall: 'Suena tras el primer toque en pantalla (regla iOS)',
+      soundOff: 'Apagado',
+      soundUrgent: 'Solo atención / error',
+      soundAll: 'Atención, error y respondió',
+      btnSoundTest: 'Probar',
+      helpersLabel: 'Mostrar subagentes y supervisores',
+      tokensLabel: 'Mostrar pila de tokens',
+      balloonsLabel: 'Mostrar globos de estado',
+      toastSaved: '¡Configuración guardada y aplicada!',
+      toastSaveErr: 'Error al guardar la configuración',
+      toastDemoOn: 'Modo demostración activado',
+      toastDemoOff: 'Modo demostración desactivado',
+      toastDemoErr: 'Error al cambiar demostración',
+      toastCleared: '{n} mesa(s) quitada(s)',
+      toastClearErr: 'Error al limpiar la sala',
+      toastSoundSent: 'Sonido de prueba enviado ({n} pantalla(s) conectada(s))',
+      toastSoundErr: 'Error al enviar sonido de prueba',
+      toastCopied: '¡Dirección copiada!',
+      toastLoadErr: 'No se pudo cargar la configuración'
+    }
+  };
+
+  var FIELDS = ['lang', 'theme', 'windowView', 'dozeSec', 'wanderSec', 'restoreMin',
+    'idleExpireMin', 'showHelpers', 'showTokens', 'showBalloons', 'nightDim',
+    'nightDimStart', 'nightDimEnd', 'soundMode'];
+  var defaults = {};
+  var currentUrl = '';
+  var activeLang = 'pt-BR';
+  var cachedIps = [];
+  var cachedPortPart = '';
+  var cachedHookItems = null;
+
+  function tr(key, n) {
+    var dict = I18N[activeLang] || I18N['pt-BR'];
+    var str = (dict && dict[key]) || (I18N['pt-BR'] && I18N['pt-BR'][key]) || key;
+    if (n !== undefined) str = str.replace('{n}', String(n));
+    return str;
+  }
+
+  function renderAltUrls() {
+    var el = document.getElementById('altUrls');
+    if (!cachedIps || !cachedIps.length) { el.textContent = ''; return; }
+    el.textContent = tr('altUrlsPrefix') +
+      cachedIps.map(function (ip) { return 'http://' + ip + cachedPortPart + '/'; }).join(' · ');
+  }
+
+  function renderHooks() {
+    if (!cachedHookItems) return;
+    document.getElementById('hooksList').innerHTML = cachedHookItems.map(function (it) {
+      var ok = it.info && it.info.installed;
+      var found = it.info && it.info.fileExists;
+      var cls = ok ? 'dot ok' : (found ? 'dot warn' : 'dot');
+      var label = ok ? tr('hookActive') : (found ? tr('hookMissing') : tr('hookNotFound'));
+      return '<span class="badge"><span class="' + cls + '"></span>' +
+        it.name + ': ' + label + '</span>';
+    }).join('');
+  }
+
+  function applyLang(lang) {
+    activeLang = I18N[lang] ? lang : 'pt-BR';
+    document.documentElement.lang = activeLang;
+    document.title = tr('docTitle');
+    var nodes = document.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      el.textContent = tr(el.getAttribute('data-i18n'));
+    }
+    renderAltUrls();
+    renderHooks();
+    if (currentUrl) document.getElementById('mainUrl').textContent = currentUrl;
+  }
+
+  function showToast(text, isErr) {
+    var el = document.getElementById('toast');
+    el.textContent = text;
+    el.className = isErr ? 'show err' : 'show';
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(function () { el.className = ''; }, 1800);
+  }
+
+  function setForm(cfg) {
+    FIELDS.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el || cfg[id] === undefined) return;
+      if (el.type === 'checkbox') el.checked = !!cfg[id];
+      else el.value = String(cfg[id]);
+    });
+    if (cfg.lang) applyLang(cfg.lang);
+  }
+
+  function readForm() {
+    var out = {};
+    FIELDS.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      if (el.type === 'checkbox') out[id] = !!el.checked;
+      else if (el.type === 'number' || id === 'restoreMin' || id === 'idleExpireMin') out[id] = Number(el.value);
+      else out[id] = el.value;
+    });
+    return out;
+  }
+
+  async function saveConfig(payload) {
+    try {
+      var res = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload || readForm())
+      });
+      var data = await res.json();
+      if (!res.ok || !data.ok) throw new Error('falha');
+      setForm(data.config);
+      showToast(tr('toastSaved'));
+    } catch (err) {
+      showToast(tr('toastSaveErr'), true);
+    }
+  }
+
+  async function loadAll() {
+    var res = await fetch('/api/config');
+    var data = await res.json();
+    defaults = data.defaults || {};
+    setForm(data.config);
+    document.getElementById('demoToggle').checked = !!data.demo;
+
+    cachedPortPart = Number(data.port) === 80 ? '' : (':' + data.port);
+    currentUrl = 'http://' + data.hostname + cachedPortPart + '/';
+    document.getElementById('mainUrl').textContent = currentUrl;
+    document.getElementById('qr').innerHTML = QR.toSvg(currentUrl);
+    cachedIps = Array.isArray(data.ips) ? data.ips : [];
+    renderAltUrls();
+
+    var hooksRes = await fetch('/api/hooks');
+    var hooks = await hooksRes.json();
+    cachedHookItems = [
+      { name: 'Qoder', info: hooks.qoder },
+      { name: 'Antigravity', info: hooks.antigravity },
+      { name: 'Claude Code', info: hooks.claude }
+    ];
+    renderHooks();
+  }
+
+  FIELDS.forEach(function (id) {
+    document.getElementById(id).addEventListener('change', function () { saveConfig(); });
+  });
+
+  document.getElementById('demoToggle').addEventListener('change', async function (e) {
+    try {
+      var res = await fetch('/api/demo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: !!e.target.checked })
+      });
+      var data = await res.json();
+      if (!res.ok || !data.ok) throw new Error('falha');
+      showToast(tr(data.demo ? 'toastDemoOn' : 'toastDemoOff'));
+    } catch (err) {
+      showToast(tr('toastDemoErr'), true);
+    }
+  });
+
+  document.getElementById('btnClear').addEventListener('click', async function () {
+    try {
+      var res = await fetch('/api/clear', { method: 'POST' });
+      var data = await res.json();
+      if (!res.ok || !data.ok) throw new Error('falha');
+      showToast(tr('toastCleared', data.removed));
+    } catch (err) {
+      showToast(tr('toastClearErr'), true);
+    }
+  });
+
+  document.getElementById('btnReset').addEventListener('click', function () {
+    saveConfig(defaults);
+  });
+
+  function playLocalTestChime() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      var ctx = new Ctx();
+      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      function tone(freq, start, dur) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        var t0 = ctx.currentTime + start;
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(0.14, t0 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+      }
+      tone(520, 0, 0.12);
+      tone(660, 0.14, 0.16);
+    } catch (e) {}
+  }
+
+  document.getElementById('btnSoundTest').addEventListener('click', async function () {
+    playLocalTestChime();
+    try {
+      var res = await fetch('/api/sound-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'urgent' })
+      });
+      var data = await res.json();
+      if (!res.ok || !data.ok) throw new Error('falha');
+      showToast(tr('toastSoundSent', data.clients || 0));
+    } catch (err) {
+      showToast(tr('toastSoundErr'), true);
+    }
+  });
+
+  document.getElementById('btnCopy').addEventListener('click', function () {
+    if (!currentUrl) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(currentUrl).then(function () {
+        showToast(tr('toastCopied'));
+      });
+    } else {
+      showToast(currentUrl);
+    }
+  });
+
+  loadAll().catch(function () {
+    showToast(tr('toastLoadErr'), true);
+  });
+}());
+</script>
+</body>
+</html>
