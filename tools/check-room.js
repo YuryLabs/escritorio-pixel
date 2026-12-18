@@ -879,4 +879,95 @@ ok('o modulo exporta { Room, DESKS_MAX } com os seis metodos da interface');
   ok('staleWorkMs: working/thinking fica em 10 s, volta para idle apos 3 min, respeita open:true');
 })();
 
+// --------------------------------------------------- wait e question (notification)
+(function () {
+  var act = null;
+  var viewedAtVal = 0;
+  var room = new Room({
+    art: art,
+    attentionTtlMs: 300000,
+    antigravity: {
+      title: function () { return 'AG Wait'; },
+      exists: function () { return true; },
+      activity: function () { return act; },
+      viewedAt: function () { return viewedAtVal; }
+    }
+  });
+
+  room.event({ agent: 'antigravity', id: 'antigravity:wait01',
+    state: 'working', event: 'PreInvocation', helper: 'sub', call: 'w1', cwd: 'C:\\p\\w' }, T0);
+  act = { kind: 'wait', at: T0 + 1000, wait: true };
+  var wRes = room.tick(T0 + 2000);
+  assert.strictEqual(wRes.changed.length, 1, 'wait deve mudar mesa para notification');
+  assert.strictEqual(wRes.changed[0].state, 'notification');
+  assert.strictEqual(wRes.changed[0].doing, 'esperando você');
+  assert.deepStrictEqual(wRes.changed[0].helpers, [], 'notification limpa helpers');
+
+  act = null;
+  var wEnd = room.tick(T0 + 3000);
+  assert.strictEqual(wEnd.changed.length, 1, 'quando wait termina (null), mesa volta para idle');
+  assert.strictEqual(wEnd.changed[0].state, 'idle');
+
+  // Mesa em attention (Stop) -> question sobe para notification; viewedAt NAO apaga, mas TTL apaga.
+  room.event({ agent: 'antigravity', id: 'antigravity:q01',
+    state: 'attention', event: 'Stop', cwd: 'C:\\p\\q' }, T0);
+  act = { kind: 'question', at: T0 + 500 };
+  var qRes = room.tick(T0 + 600);
+  assert.strictEqual(qRes.changed.length, 1, 'question deve subir attention para notification');
+  assert.strictEqual(qRes.changed[0].state, 'notification');
+  assert.strictEqual(qRes.changed[0].doing, 'esperando você');
+
+  viewedAtVal = T0 + 1000;
+  act = null;
+  assert.deepStrictEqual(room.tick(T0 + 2000), { changed: [], gone: [] },
+    'viewedAt NAO pode apagar pergunta em texto');
+
+  var qExp = room.tick(T0 + 500 + 300000);
+  assert.strictEqual(qExp.changed.length, 1, 'question deve expirar apos attentionTtlMs');
+  assert.strictEqual(qExp.changed[0].state, 'idle');
+  ok('wait e question: sobem para notification, wait volta a idle, question expira por TTL');
+})();
+
+// --------------------------------------------------- filtro de subagente fantasma
+(function () {
+  var isSub = true;
+  var room = new Room({
+    art: art,
+    antigravity: {
+      title: function () { return ''; },
+      exists: function () { return true; },
+      isSubagent: function () { return isSub; }
+    }
+  });
+
+  // 1. Quando isSubagent retorna true, room.event retorna null e nao cria mesa.
+  assert.strictEqual(room.event({
+    agent: 'antigravity',
+    id: 'antigravity:sub001',
+    state: 'working',
+    event: 'PreInvocation',
+    cwd: 'C:\\p\\yurylabs'
+  }, T0), null, 'subagente nao pode criar mesa no event');
+  assert.strictEqual(room.sessions().length, 0, 'sala deve continuar vazia');
+
+  // 2. Mesa nasce antes do arquivo existir (isSubagent false) e depois vira true -> tick remove.
+  isSub = false;
+  var born = room.event({
+    agent: 'antigravity',
+    id: 'antigravity:sub002',
+    state: 'working',
+    event: 'PreInvocation',
+    cwd: 'C:\\p\\yurylabs'
+  }, T0);
+  assert.ok(born, 'mesa deveria nascer quando isSubagent ainda e false');
+  assert.strictEqual(room.sessions().length, 1);
+
+  isSub = true;
+  var tickRes = room.tick(T0 + 2000);
+  assert.deepStrictEqual(tickRes, { changed: [], gone: ['antigravity:sub002'] },
+    'tick deve remover mesa fantasma quando isSubagent virar true');
+  assert.strictEqual(room.sessions().length, 0, 'mesa fantasma deve sair da sala');
+  ok('isSubagent: impede criacao no event e remove mesa fantasma no tick');
+})();
+
 console.log('\nok: a sala vira as mesas a partir dos avisos e do disco.');

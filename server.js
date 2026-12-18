@@ -49,7 +49,7 @@ const STATE_MAX = 18;             // teto do arquivo de estado: as 18 mesas da s
 const BOOT_ID = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 const ASSET_FILES = [
   'index.html', 'office-art.json',
-  'js/compose.js', 'js/view.js', 'js/scene.js', 'js/office.js'
+  'js/compose.js', 'js/view.js', 'js/scene.js', 'js/sound.js', 'js/office.js'
 ];
 
 // POST /state so da propria maquina: o mesmo servidor atende o iPad em 0.0.0.0.
@@ -503,7 +503,8 @@ function handleApi(pathname, request, response) {
   }
   if (pathname === '/api/sound-test') {
     readJsonPost(request, response, 'POST /api/sound-test', function (parsed) {
-      const kind = (parsed && parsed.kind === 'replied') ? 'replied' : 'urgent';
+      const rawKind = parsed && parsed.kind;
+      const kind = (rawKind === 'replied' || rawKind === 'error') ? rawKind : 'urgent';
       broadcast({ type: 'sound', kind: kind });
       respondJson(response, 200, { ok: true, kind: kind, clients: clients.size });
     });

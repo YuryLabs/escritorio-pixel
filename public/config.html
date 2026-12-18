@@ -284,13 +284,15 @@
       </div>
       <div class="row">
         <div><label for="soundMode" data-i18n="soundLabel">Sons no painel</label><small data-i18n="soundSmall">Toca após o primeiro toque na tela (regra do iOS)</small></div>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
           <select id="soundMode">
             <option value="off" data-i18n="soundOff">Desligado</option>
             <option value="urgent" data-i18n="soundUrgent">Só atenção / erro</option>
             <option value="all" data-i18n="soundAll">Atenção, erro e respondeu</option>
           </select>
-          <button class="btn" id="btnSoundTest" type="button" data-i18n="btnSoundTest">Testar</button>
+          <button class="btn" id="btnSoundTest" type="button" data-i18n="btnSoundUrgent">Atenção</button>
+          <button class="btn" id="btnSoundReplied" type="button" data-i18n="btnSoundReplied">Respondeu</button>
+          <button class="btn" id="btnSoundError" type="button" data-i18n="btnSoundError">Erro</button>
         </div>
       </div>
       <div class="row">
@@ -310,6 +312,7 @@
 </div>
 <div id="toast">Salvo!</div>
 
+<script src="js/sound.js"></script>
 <script>
 (function () {
   'use strict';
@@ -588,7 +591,9 @@
       soundOff: 'Desligado',
       soundUrgent: 'Só atenção / erro',
       soundAll: 'Atenção, erro e respondeu',
-      btnSoundTest: 'Testar',
+      btnSoundUrgent: 'Atenção',
+      btnSoundReplied: 'Respondeu',
+      btnSoundError: 'Erro',
       helpersLabel: 'Mostrar subagentes e supervisores',
       tokensLabel: 'Mostrar pilha de tokens',
       balloonsLabel: 'Mostrar balões de status',
@@ -670,7 +675,9 @@
       soundOff: 'Off',
       soundUrgent: 'Attention / error only',
       soundAll: 'Attention, error & replied',
-      btnSoundTest: 'Test',
+      btnSoundUrgent: 'Attention',
+      btnSoundReplied: 'Replied',
+      btnSoundError: 'Error',
       helpersLabel: 'Show subagents & supervisors',
       tokensLabel: 'Show token stack',
       balloonsLabel: 'Show status balloons',
@@ -752,7 +759,9 @@
       soundOff: 'Apagado',
       soundUrgent: 'Solo atención / error',
       soundAll: 'Atención, error y respondió',
-      btnSoundTest: 'Probar',
+      btnSoundUrgent: 'Atención',
+      btnSoundReplied: 'Respondió',
+      btnSoundError: 'Error',
       helpersLabel: 'Mostrar subagentes y supervisores',
       tokensLabel: 'Mostrar pila de tokens',
       balloonsLabel: 'Mostrar globos de estado',
@@ -924,38 +933,16 @@
     saveConfig(defaults);
   });
 
-  function playLocalTestChime() {
-    try {
-      var Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      var ctx = new Ctx();
-      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
-      function tone(freq, start, dur) {
-        var osc = ctx.createOscillator();
-        var gain = ctx.createGain();
-        var t0 = ctx.currentTime + start;
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(0.0001, t0);
-        gain.gain.linearRampToValueAtTime(0.14, t0 + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(t0);
-        osc.stop(t0 + dur + 0.02);
-      }
-      tone(520, 0, 0.12);
-      tone(660, 0.14, 0.16);
-    } catch (e) {}
-  }
-
-  document.getElementById('btnSoundTest').addEventListener('click', async function () {
-    playLocalTestChime();
+  async function sendSoundTest(kind) {
+    if (window.OfficeSound) {
+      window.OfficeSound.unlock();
+      window.OfficeSound.play(kind);
+    }
     try {
       var res = await fetch('/api/sound-test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind: 'urgent' })
+        body: JSON.stringify({ kind: kind })
       });
       var data = await res.json();
       if (!res.ok || !data.ok) throw new Error('falha');
@@ -963,6 +950,16 @@
     } catch (err) {
       showToast(tr('toastSoundErr'), true);
     }
+  }
+
+  document.getElementById('btnSoundTest').addEventListener('click', function () {
+    sendSoundTest('urgent');
+  });
+  document.getElementById('btnSoundReplied').addEventListener('click', function () {
+    sendSoundTest('replied');
+  });
+  document.getElementById('btnSoundError').addEventListener('click', function () {
+    sendSoundTest('error');
   });
 
   document.getElementById('btnCopy').addEventListener('click', function () {

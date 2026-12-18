@@ -25,9 +25,7 @@
   var knownBootId = '';
   var knownAssets = '';
   var soundMode = 'off';
-  var audioCtx = null;
   var hasSnapshot = false;
-  var audioUnlocked = false;
   var frames = 0;
   var dirty = true;
   var nextDrawAt = 0;
@@ -264,65 +262,13 @@
     ctx.fillText(text, canvas.width / 2, canvas.height / 2);
   }
 
-  function ensureAudio() {
-    if (audioCtx) return audioCtx;
-    var Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    try {
-      audioCtx = new Ctx();
-    } catch (error) {
-      audioCtx = null;
-    }
-    return audioCtx;
-  }
-
   function unlockAudio() {
-    var ctx = ensureAudio();
-    if (!ctx) return;
-    if (ctx.state === 'suspended' && ctx.resume) {
-      try { ctx.resume(); } catch (error) {}
-    }
-    if (!audioUnlocked) {
-      audioUnlocked = true;
-      try {
-        var buf = ctx.createBuffer(1, 1, 22050);
-        var src = ctx.createBufferSource();
-        src.buffer = buf;
-        src.connect(ctx.destination);
-        if (src.start) src.start(0);
-        else if (src.noteOn) src.noteOn(0);
-      } catch (error) {}
-    }
-  }
-
-  function beep(ctx, freq, startOffset, dur, gainVal) {
-    var osc = ctx.createOscillator();
-    var gain = ctx.createGain();
-    var t0 = ctx.currentTime + startOffset;
-    osc.type = 'sine';
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.linearRampToValueAtTime(gainVal, t0 + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(t0);
-    osc.stop(t0 + dur + 0.02);
+    if (window.OfficeSound) window.OfficeSound.unlock();
   }
 
   function playTone(kind, force) {
     if (!force && soundMode === 'off') return;
-    var ctx = ensureAudio();
-    if (!ctx) return;
-    try {
-      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
-      if (kind === 'urgent') {
-        beep(ctx, 520, 0, 0.12, 0.16);
-        beep(ctx, 660, 0.14, 0.16, 0.16);
-      } else {
-        beep(ctx, 440, 0, 0.11, 0.11);
-      }
-    } catch (error) {}
+    if (window.OfficeSound) window.OfficeSound.play(kind);
   }
 
   function applyConfig(cfg) {
@@ -349,7 +295,9 @@
     sessions = [];
     for (var id in byId) sessions.push(byId[id]);
     if (prevState && prevState !== session.state) {
-      if (session.state === 'notification' || session.state === 'error') {
+      if (session.state === 'error') {
+        playTone('error');
+      } else if (session.state === 'notification') {
         playTone('urgent');
       } else if (session.state === 'attention' && soundMode === 'all') {
         playTone('replied');
@@ -381,7 +329,8 @@
         var s = message.sessions[i];
         byId[s.id] = s;
         if (had && prevById[s.id] && prevById[s.id].state !== s.state) {
-          if (s.state === 'notification' || s.state === 'error') tone = 'urgent';
+          if (s.state === 'error') tone = 'error';
+          else if (s.state === 'notification' && tone !== 'error') tone = 'urgent';
           else if (!tone && s.state === 'attention' && soundMode === 'all') tone = 'replied';
         }
       }
@@ -398,7 +347,8 @@
     } else if (message.type === 'config') {
       applyConfig(message.config);
     } else if (message.type === 'sound') {
-      playTone(message.kind === 'replied' ? 'replied' : 'urgent', true);
+      var soundKind = (message.kind === 'error' || message.kind === 'replied') ? message.kind : 'urgent';
+      playTone(soundKind, true);
     } else if (message.type === 'status') {
       noticeKey = '';
       scene.notice = message.text || '';
@@ -431,7 +381,11 @@
     reconnecting = true;
     setTimeout(function () {
       reconnecting = false;
-      connect();
+      if (window.addEventListener) {
+      window.addEventListener('resize', fitCanvas, false);
+      window.addEventListener('orientationchange', fitCanvas, false);
+    }
+    connect();
     }, RECONNECT_MS);
   }
 
@@ -521,7 +475,23 @@
     if (++frames % SWEEP_EVERY === 0) target.sweep();
   }
 
+  function fitCanvas() {
+    var canvas = document.getElementById('tela');
+    if (!canvas) return;
+    var vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+    var vh = window.innerHeight || document.documentElement.clientHeight || 768;
+    var ratio = Math.min(vw / 1024, vh / 768);
+    var w = Math.floor(1024 * ratio);
+    var h = Math.floor(768 * ratio);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    canvas.style.left = Math.floor((vw - w) / 2) + 'px';
+    canvas.style.top = Math.floor((vh - h) / 2) + 'px';
+    canvas.style.marginLeft = '0';
+  }
+
   function start(art) {
+    fitCanvas();
     var canvas = document.getElementById('tela');
     scene = new Scene.Scene(art);
     target = new Target(canvas.getContext('2d'), SCALE, {});
@@ -535,6 +505,10 @@
         if (activeSocket && activeSocket.readyState === 1) sendPing();
         else connect();
       }, false);
+    }
+    if (window.addEventListener) {
+      window.addEventListener('resize', fitCanvas, false);
+      window.addEventListener('orientationchange', fitCanvas, false);
     }
     connect();
     var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame;
@@ -570,5 +544,6 @@
     xhr.send();
   }
 
+  fitCanvas();
   loadArt();
 }());

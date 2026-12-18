@@ -17,6 +17,7 @@ var spawn = require('child_process').spawn;
 var ROOT = path.join(__dirname, '..');
 var SERVER = path.join(ROOT, 'server.js');
 var configMod = require(path.join(ROOT, 'lib', 'config'));
+var soundMod = require(path.join(ROOT, 'public', 'js', 'sound'));
 var Room = require(path.join(ROOT, 'lib', 'room')).Room;
 var art = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'office-art.json'), 'utf8'));
 
@@ -363,6 +364,12 @@ async function main() {
   assert.ok(hasSub && hasSup, 'snapshot de demonstracao deve incluir sub e sup');
   await request(kid.port, 'POST', '/api/demo', { enabled: false });
 
+  assert.deepStrictEqual(soundMod.KINDS, ['urgent', 'replied', 'error']);
+  soundMod.unlock();
+  soundMod.play('urgent');
+  soundMod.play('replied');
+  soundMod.play('error');
+
   var sndGet = await request(kid.port, 'GET', '/api/sound-test');
   assert.strictEqual(sndGet.status, 405, 'GET /api/sound-test deve retornar 405');
   var snd = await request(kid.port, 'POST', '/api/sound-test', { kind: 'urgent' });
@@ -370,6 +377,18 @@ async function main() {
   assert.strictEqual(JSON.parse(snd.text).ok, true);
   var sndMsg = await waitFor(ws, function (m) { return m.type === 'sound' && m.kind === 'urgent'; }, 3000);
   assert.ok(sndMsg, 'POST /api/sound-test nao emitiu broadcast sound');
+
+  var sndErr = await request(kid.port, 'POST', '/api/sound-test', { kind: 'error' });
+  assert.strictEqual(sndErr.status, 200);
+  assert.strictEqual(JSON.parse(sndErr.text).kind, 'error');
+  var sndErrMsg = await waitFor(ws, function (m) { return m.type === 'sound' && m.kind === 'error'; }, 3000);
+  assert.ok(sndErrMsg, 'POST /api/sound-test error nao emitiu broadcast sound');
+
+  var sndRep = await request(kid.port, 'POST', '/api/sound-test', { kind: 'replied' });
+  assert.strictEqual(sndRep.status, 200);
+  assert.strictEqual(JSON.parse(sndRep.text).kind, 'replied');
+  var sndRepMsg = await waitFor(ws, function (m) { return m.type === 'sound' && m.kind === 'replied'; }, 3000);
+  assert.ok(sndRepMsg, 'POST /api/sound-test replied nao emitiu broadcast sound');
   console.log('ok  POST /api/clear, /api/demo (sub/sup) e /api/sound-test funcionam ao vivo via WebSocket');
 
   assert.strictEqual(kid.err, '', 'stderr nao vazio: ' + kid.err);

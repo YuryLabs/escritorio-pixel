@@ -507,6 +507,136 @@ ok('o modulo exporta { Antigravity, parse, LIVE_MS } com os cinco metodos e nenh
   ok('viewedAt le last_user_view_time do arquivo de anotacoes');
 })();
 
+// ----------------------------------------- classificador de cauda (wait / question)
+
+(function () {
+  var home = mkHome();
+  var c = convo(home, 'antigravity', 'Chat Espera');
+  var trFile = path.join(c.sys, 'logs', 'transcript.jsonl');
+  var reader = new Antigravity({ home: home, approvalGraceMs: 4000 });
+  var readerNoGrace = new Antigravity({ home: home, approvalGraceMs: 0 });
+  reader.note(c.id);
+  readerNoGrace.note(c.id);
+
+  var tBase = Date.now() - 2000;
+  function writeLine(obj, offsetMs) {
+    write(trFile, JSON.stringify(obj) + '\n');
+    setWhen(trFile, new Date(tBase + offsetMs));
+  }
+
+  // 1. ask_question -> wait_now imediato
+  writeLine({ type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'ask_question', args: {} }] }, 100);
+  var a1 = reader.activity(c.id);
+  assert.ok(a1 && a1.kind === 'wait' && a1.wait === true, 'ask_question deve retornar wait');
+
+  // 2. run_command com BypassSandbox: true -> talk dentro do grace, wait com grace=0
+  writeLine({
+    type: 'PLANNER_RESPONSE',
+    tool_calls: [{ name: 'run_command', args: { BypassSandbox: true } }]
+  }, 200);
+  var a2 = reader.activity(c.id);
+  assert.ok(a2 && a2.kind === 'talk', 'BypassSandbox dentro do grace deve retornar talk');
+  var a2ng = readerNoGrace.activity(c.id);
+  assert.ok(a2ng && a2ng.kind === 'wait' && a2ng.wait === true,
+    'BypassSandbox com approvalGraceMs:0 deve retornar wait');
+
+  // 3. PLANNER_RESPONSE final com '?' -> question
+  writeLine({ type: 'PLANNER_RESPONSE', content: 'Posso publicar no GitHub?' }, 300);
+  var a3 = reader.activity(c.id);
+  assert.ok(a3 && a3.kind === 'question', 'pergunta em texto deve retornar question');
+
+  // 4. PLANNER_RESPONSE final sem '?' -> null (nao sobrescreve Stop/attention)
+  writeLine({ type: 'PLANNER_RESPONSE', content: 'Tudo pronto.' }, 400);
+  var a4 = reader.activity(c.id);
+  assert.strictEqual(a4, null, 'resposta final sem pergunta deve retornar null');
+
+  // 5. Nova linha GENERIC depois -> volta para talk
+  writeLine({ type: 'GENERIC', content: 'A1: Sim' }, 500);
+  var a5 = reader.activity(c.id);
+  assert.ok(a5 && a5.kind === 'talk', 'nova linha GENERIC deve voltar para talk');
+  ok('classificador de cauda: ask_question, BypassSandbox, question, done e GENERIC');
+})();
+
+// ----------------------------------------- isSubagent e "Waiting for subagent"
+
+(function () {
+  var home = mkHome();
+  var reader = new Antigravity({ home: home });
+
+  // 1a. Conversa sem .pbtxt cujo transcript comeca com SYSTEM_MESSAGE / SYSTEM -> true
+  var subConvo = convo(home, 'antigravity', undefined);
+  write(path.join(subConvo.sys, 'logs', 'transcript.jsonl'),
+    JSON.stringify({ source: 'SYSTEM', type: 'SYSTEM_MESSAGE', content: 'Subagent brief' }) + '\n');
+  assert.strictEqual(reader.isSubagent(subConvo.id), true,
+    'transcript com SYSTEM_MESSAGE/SYSTEM sem .pbtxt deve ser subagent');
+
+  // 1a-bis. Prompt longo (> 3000 bytes na 1a linha) tambem deve ser detectado
+  var longSub = convo(home, 'antigravity', undefined);
+  var longContent = new Array(3200).join('x');
+  write(path.join(longSub.sys, 'logs', 'transcript.jsonl'),
+    JSON.stringify({ source: 'SYSTEM', type: 'SYSTEM_MESSAGE', content: longContent }) + '\n');
+  assert.strictEqual(reader.isSubagent(longSub.id), true,
+    'transcript de subagente com 1a linha > 3000 bytes deve ser subagent');
+
+  // 1b. Conversa com .pbtxt -> false (chat normal do usuario)
+  var userConvo = convo(home, 'antigravity', 'Chat Normal');
+  write(path.join(userConvo.sys, 'logs', 'transcript.jsonl'),
+    JSON.stringify({ source: 'SYSTEM', type: 'SYSTEM_MESSAGE', content: 'qualquer' }) + '\n');
+  assert.strictEqual(reader.isSubagent(userConvo.id), false,
+    'conversa com .pbtxt nao pode ser classificada como subagent');
+
+  // 1c. Conversa sem .pbtxt com USER_INPUT ou 'x' -> false
+  var u1 = convo(home, 'antigravity', undefined);
+  write(path.join(u1.sys, 'logs', 'transcript.jsonl'),
+    JSON.stringify({ type: 'USER_INPUT', content: 'oi' }) + '\n');
+  assert.strictEqual(reader.isSubagent(u1.id), false, 'USER_INPUT sem .pbtxt -> false');
+
+  var u2 = convo(home, 'antigravity', undefined);
+  write(path.join(u2.sys, 'logs', 'transcript.jsonl'), 'x');
+  assert.strictEqual(reader.isSubagent(u2.id), false, 'fixture "x" sem .pbtxt -> false');
+
+  // 2. Waiting for subagent no chat pai
+  var parent = convo(home, 'antigravity', 'Chat Pai');
+  var parentTr = path.join(parent.sys, 'logs', 'transcript.jsonl');
+  var subUuid = newUuid();
+  var tBase = Date.now() - 2000;
+  var subCreatedAt = new Date(tBase + 100).toISOString();
+
+  write(parentTr, [
+    JSON.stringify({
+      type: 'GENERIC',
+      created_at: subCreatedAt,
+      content: 'Created the following subagent:\n{"conversationId":"' + subUuid + '"}'
+    }),
+    JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'Aguardando...' })
+  ].join('\n') + '\n');
+  setWhen(parentTr, new Date(tBase + 200));
+
+  reader.note(parent.id);
+  var actWaiting = reader.activity(parent.id);
+  assert.ok(actWaiting && actWaiting.kind === 'task' && actWaiting.open === true,
+    'Waiting for subagent deve retornar { kind: "task", open: true }');
+  assert.strictEqual(reader.isSubagent('antigravity:' + subUuid), true,
+    'subUuid extraido do chat pai deve marcar isSubagent === true');
+
+  // Apos SYSTEM_MESSAGE com sender=subUuid + PLANNER_RESPONSE final -> volta a null
+  write(parentTr, [
+    JSON.stringify({
+      type: 'GENERIC',
+      created_at: subCreatedAt,
+      content: 'Created the following subagent:\n{"conversationId":"' + subUuid + '"}'
+    }),
+    JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'Aguardando...' }),
+    JSON.stringify({ type: 'SYSTEM_MESSAGE', content: '[Message] sender=' + subUuid + ' result' }),
+    JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'Pronto.' })
+  ].join('\n') + '\n');
+  setWhen(parentTr, new Date(tBase + 400));
+
+  assert.strictEqual(reader.activity(parent.id), null,
+    'apos resultado do subagent e resposta final, activity volta a null');
+  ok('isSubagent e Waiting for subagent: mesa fantasma filtrada e sub mantido ativo');
+})();
+
 // ------------------------------------------------------------------ limpeza
 
 homes.forEach(function (home) {
