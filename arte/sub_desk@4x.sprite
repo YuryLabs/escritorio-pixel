@@ -1,0 +1,110 @@
+# Sub de PERFIL virado para a mesa, digitando com as duas maos (arte nossa).
+# Grade do `side_seated` da pack (perfil para leste, head.side em [16,12]) com a
+# mao unica removida, um segundo braco a frente do ombro e a canela + pe em
+# perfil desenhados ate a linha 47. A cena espelha o corpo montado (flip no
+# Compose.dress), entao ele fica voltado para oeste - para a mesa - e o cabelo
+# de perfil espelha junto, senao a franja e a cabeleira cairiam na cara.
+# Maos: a da frente nas colunas 24..27, a de tras nas 29..31, com a manga na 28
+# fazendo o vao entre elas, sempre entre as linhas 29..33 (sala 126..130 = as
+# teclas). Os dois quadros invertem qual mao esta afundada, o revezamento de
+# `typing_0`/`typing_1` da pack.
+@frame 0
+@mark head.side 16 12
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . S S S S S S S S S . . . . . . . .
+. . . . . . . . . . . . . . s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S e e S S S . . . . . .
+. . . . . . . . . . . . . s s S S S S S S e e S S S S . . . . .
+. . . . . . . . . . . . . s s S S S S S S e e S S S S . . . . .
+. . . . . . . . . . . . . s s S S S S S S e e S S S . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . . s S S S S S S S S i i . . . . . . .
+. . . . . . . . . . . . . . . S S S S S S S S S . . . . . . . .
+. . . . . . . . . . . . . i i i i i i s s s s . . . . . . . . .
+. . . . . . . . . . . . . i i i i i i s s . . . . . . . . . . .
+. . . . . . . . . . . . . i i i i i i . . . . . . . . . . . . .
+. . . . . . . . . W W B B i i i i i i B B B U U U U U U . . . .
+. . . . . . . . . W W B v v v v v B B v v v U U U U U U U . . .
+. . . . . . . . . W W B v v v v v B B v v v . . S S S S U . . .
+. . . . . . . . . W W B v v v v B B B B B B B B S S S S U . . .
+. . . . . . . . . W W B v v v v B B B B B B B B s s s s U s s s
+. . . . . . . . . W W B B B B B B B B B B B B B . . . . . s s s
+. . . . . . . . . W W B B B B B v v v v v v v v . . . . . i i i
+. . . . . . . . . W W B B B B B B B B v v v . . . . . . . . . .
+. . . . . . . . . W W B B B B B B B B v v v . . . . . . . . . .
+. . . . . . . . . ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( . . . .
+. . . . . . . . . P P P P P P P P P P P P P P P P p p p . . . .
+. . . . . . . . . P P P P P P P P P P P P P P P P p p p . . . .
+. . . . . . . . . P P P P P P P P P P P P P P P P p p p . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . P P p p . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . P P p p . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . P P p p . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . P P p p . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . P P p p . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . ; ; ; ; : : : :
+. . . . . . . . . . . . . . . . . . . . . . . . ; ; ; ; ; ; ; ;
+. . . . . . . . . . . . . . . . . . . . . . . . ; ; ; ; ; ; ; ;
+@frame 1
+@mark head.side 16 12
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . S S S S S S S S S . . . . . . . .
+. . . . . . . . . . . . . . s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S e e S S S . . . . . .
+. . . . . . . . . . . . . s s S S S S S S e e S S S S . . . . .
+. . . . . . . . . . . . . s s S S S S S S e e S S S S . . . . .
+. . . . . . . . . . . . . s s S S S S S S e e S S S . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . . s S S S S S S S S i i . . . . . . .
+. . . . . . . . . . . . . . . S S S S S S S S S . . . . . . . .
+. . . . . . . . . . . . . i i i i i i s s s s . . . . . . . . .
+. . . . . . . . . . . . . i i i i i i s s . . . . . . . . . . .
+. . . . . . . . . . . . . i i i i i i . . . . . . . . . . . . .
+. . . . . . . . . W W B B i i i i i i B B B U U U U U U . . . .
+. . . . . . . . . W W B v v v v v B B v v v U U U U U U U . . .
+. . . . . . . . . W W B v v v v v B B v v v . . . . . . U s s s
+. . . . . . . . . W W B v v v v B B B B B B B B . . . . U s s s
+. . . . . . . . . W W B v v v v B B B B B B B B S S S S U i i i
+. . . . . . . . . W W B B B B B B B B B B B B B S S S S . . . .
+. . . . . . . . . W W B B B B B v v v v v v v v s s s s . . . .
+. . . . . . . . . W W B B B B B B B B v v v . . . . . . . . . .
+. . . . . . . . . W W B B B B B B B B v v v . . . . . . . . . .
+. . . . . . . . . ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( . . . .
+. . . . . . . . . P P P P P P P P P P P P P P P P p p p . . . .
+. . . . . . . . . P P P P P P P P P P P P P P P P p p p . . . .
+. . . . . . . . . P P P P P P P P P P P P P P P P p p p . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . P P p p . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . P P p p . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . P P p p . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . P P p p . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . P P p p . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . ; ; ; ; : : : :
+. . . . . . . . . . . . . . . . . . . . . . . . ; ; ; ; ; ; ; ;
+. . . . . . . . . . . . . . . . . . . . . . . . ; ; ; ; ; ; ; ;

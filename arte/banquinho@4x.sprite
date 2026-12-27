@@ -1,0 +1,18 @@
+# O banquinho do ajudante: a cadeira da mesa ja esta ocupada pelo dono do chat,
+# entao quem chega para ajudar traz o banco dele. Vista lateral, do mesmo jeito
+# que a cena desenha o resto do movel: a prancha de cima e a face iluminada (`σ`),
+# o corpo `O`/`D` e a sombra `d` por baixo; as pernas abrem para fora e a travessa
+# no meio e onde se apoia o pe. Serve para o banco no chao e para o banco na mao:
+# e o mesmo desenho, a cena so muda onde cola.
+# Arte nossa, no formato .sprite da pack (referencias/pixtuoid fica intocado).
+@frame 0
+. κ σ σ σ σ σ σ σ σ σ σ κ .
+κ O O O O O O O O O O O O κ
+κ d D D D D D D D D D D d κ
+. κ κ κ κ κ κ κ κ κ κ κ κ .
+. . κ d κ . . . . κ d κ . .
+. . κ d κ . . . . κ d κ . .
+. . κ d d d d d d d d κ . .
+. κ d κ . . . . . . κ d κ .
+. κ d κ . . . . . . κ d κ .
+κ ψ ψ κ . . . . . . κ ψ ψ κ

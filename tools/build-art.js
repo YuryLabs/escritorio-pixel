@@ -12,6 +12,10 @@ var ramp = require('../lib/ramp');
 var ROOT = path.join(__dirname, '..');
 var PACK = path.join(ROOT, 'referencias', 'pixtuoid', 'pack.toml');
 var SPRITES = path.join(ROOT, 'referencias', 'pixtuoid', 'sprites-default');
+// Frames que a gente mesmo escreveu (no formato .sprite da pack) ficam fora de
+// `referencias` para a pack baixada continuar intocada. Tem precedencia sobre o
+// nome igual na pack.
+var LOCAL = path.join(ROOT, 'arte');
 var OUT = path.join(ROOT, 'public', 'office-art.json');
 
 // Sprites efetivamente desenhados pela cena (decoracao, moveis e poses).
@@ -22,17 +26,25 @@ var USED_SPRITES = [
   'meeting_sofa@4x.sprite', 'meeting_table@4x.sprite', 'bookshelf@4x.sprite',
   'floor_lamp@4x.sprite', 'coat_rack@4x.sprite', 'plant_tall@4x.sprite',
   'printer@4x.sprite', 'desk_cup@4x.sprite',
-  'standing@4x.sprite', 'seated@4x.sprite', 'seated_sleeping@4x.sprite',
+  'banquinho@4x.sprite', 'teclado@4x.sprite',
+  'standing@4x.sprite', 'standing_arms@4x.sprite',
+  'seated@4x.sprite', 'seated_sleeping@4x.sprite', 'sub_desk@4x.sprite',
+  'holding_coffee@4x.sprite',
   'typing_0@4x.sprite', 'typing_1@4x.sprite',
   'walking_0@4x.sprite', 'walking_1@4x.sprite', 'walking_2@4x.sprite', 'walking_3@4x.sprite',
   'walking_4@4x.sprite', 'walking_5@4x.sprite', 'walking_6@4x.sprite', 'walking_7@4x.sprite',
   'walking_back_0@4x.sprite', 'walking_back_1@4x.sprite', 'walking_back_2@4x.sprite',
   'walking_back_3@4x.sprite', 'walking_back_4@4x.sprite', 'walking_back_5@4x.sprite',
-  'walking_back_6@4x.sprite', 'walking_back_7@4x.sprite'
+  'walking_back_6@4x.sprite', 'walking_back_7@4x.sprite',
+  'walking_coffee_0@4x.sprite', 'walking_coffee_1@4x.sprite', 'walking_coffee_2@4x.sprite',
+  'walking_coffee_3@4x.sprite', 'walking_coffee_4@4x.sprite', 'walking_coffee_5@4x.sprite',
+  'walking_coffee_6@4x.sprite', 'walking_coffee_7@4x.sprite'
 ];
 
-// Vistas de cabeca usadas pelas poses da sala ('side' fica fora).
-var USED_VIEWS = { front: 1, back: 1, crown: 1 };
+// Vistas de cabeca usadas pelas poses da sala. A vista `side` voltou junto com o
+// sub de perfil (`sub_desk`): a cena monta o corpo e espelha o resultado, entao o
+// cabelo de perfil da pack e que da a franja e a cabeleira para o lado certo.
+var USED_VIEWS = { front: 1, back: 1, crown: 1, side: 1 };
 
 // As chaves da paleta que cada agente troca de cor (character/colors.rs).
 var RECOLOR = { H: 'hair', S: 'skin', B: 'shirt', P: 'pants', 'ι': 'ink' };
@@ -121,10 +133,15 @@ function parseToml(text) {
   return root;
 }
 
+function spriteSource(file) {
+  var local = path.join(LOCAL, file);
+  return fs.existsSync(local) ? local : path.join(SPRITES, file);
+}
+
 function parseSprite(file) {
   var frames = [];
   var current = null;
-  fs.readFileSync(path.join(SPRITES, file), 'utf8').split(/\r?\n/).forEach(function (raw) {
+  fs.readFileSync(spriteSource(file), 'utf8').split(/\r?\n/).forEach(function (raw) {
     var line = stripComment(raw).trim();
     if (!line) return;
     if (line.indexOf('@frame') === 0) {

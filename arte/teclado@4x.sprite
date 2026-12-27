@@ -1,0 +1,18 @@
+# O teclado que o ajudante traz na outra mao. Vista de cima e de leve de lado,
+# do jeito que a pack desenha as superficies escuras: a quina de tras e a face
+# iluminada (`3`), as teclas alternam `6` (cinza medio, e o que faz a fileira ler tecla em
+# cima de um corpo escuro) com `k` (o vao entre elas), e o corpo
+# e `k`. A marca `cable` sai para oeste: e onde a cena emenda o fio ate pe do
+# monitor. Serve para o teclado na mao e para o teclado em cima da mesa.
+# Dezesseis colunas (sete teclas de dois pixels): com doze, as maos do sub e a
+# manga dele tapavam o tampo inteiro e nao sobrava nenhuma tecla — medido na
+# cena: 0/60 celulas do teclado visiveis. Assim sobram sete colunas de teclas
+# para a esquerda das duas maos, que e o que faz a pose ler "digitando".
+# Arte nossa, no formato .sprite da pack.
+@frame 0
+@mark cable 0 2
+. κ κ κ κ κ κ κ κ κ κ κ κ κ κ .
+κ 3 3 3 3 3 3 3 3 3 3 3 3 3 3 κ
+κ 6 k 6 k 6 k 6 k 6 k 6 k 6 k κ
+κ k k k k k k k k k k k k k k κ
+. κ κ κ κ κ κ κ κ κ κ κ κ κ κ .

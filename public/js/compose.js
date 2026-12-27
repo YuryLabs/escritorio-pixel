@@ -48,6 +48,21 @@
     }
   }
 
+  // Espelha a grade montada no eixo vertical. O espelho e por ultimo, depois do
+  // cabelo e do contorno, porque a arte da pack so tem perfil para leste: virado
+  // antes, o cabelo de lado (a franja na cara e a cabeleira atras) iria para o lado
+  // errado da cabeca. Espelhada a grade inteira, franja e cabeleira viram junto.
+  function mirror(grid) {
+    for (var y = 0; y < grid.h; y++) {
+      for (var x = 0; x < grid.w >> 1; x++) {
+        var a = y * grid.w + x, b = y * grid.w + (grid.w - 1 - x);
+        var t = grid.cells[a];
+        grid.cells[a] = grid.cells[b];
+        grid.cells[b] = t;
+      }
+    }
+  }
+
   // Um quadro de personagem vestido: a camada de tras do cabelo, o corpo, a
   // camada da frente e uma linha de contorno em volta de tudo (como o pixtuoid
   // faz em character/hair.rs). `rise` e quantas linhas o boneco sobe acima do
@@ -55,7 +70,7 @@
   function dress(art, options) {
     var body = gridOf(art, options.sprite, options.frame);
     var head = headMark(body);
-    if (!head) return { w: body.w, h: body.h, cells: body.cells, rise: 0 };
+    if (!head) return { w: body.w, h: body.h, cells: body.cells, rise: 0, top: opaqueTop(body) };
 
     var behind = null, over = null;
     var style = options.style && art.hairstyles[options.style];
@@ -65,24 +80,30 @@
       if (layers.over) over = gridOf(art, layers.over, 0);
     }
 
-    var placed = [];
-    [behind, over].forEach(function (grid) {
-      if (!grid) return;
+    // Cada camada se ancora pela propria marca de cabeca (mark on mark, como o
+    // hair.rs faz). Atrás e frente sao independentes: muitos estilos so tem a
+    // camada de cima, e se ela cair no lugar da de tras o corpo pinta por cima do
+    // cabelo — e e ai que a nuca fica careca de costas.
+    function anchored(grid) {
+      if (!grid) return null;
       var mark = headMark(grid);
       if (!mark) throw new Error('camada de cabelo sem marca de cabeca');
-      placed.push({ grid: grid, dx: head.x - mark.x, dy: head.y - mark.y });
-    });
+      return { grid: grid, dx: head.x - mark.x, dy: head.y - mark.y };
+    }
+    var back = anchored(behind), front = anchored(over);
 
     var crest = opaqueTop(body);
-    placed.forEach(function (p) { crest = Math.min(crest, p.dy + opaqueTop(p.grid)); });
+    [back, front].forEach(function (p) {
+      if (p) crest = Math.min(crest, p.dy + opaqueTop(p.grid));
+    });
     var rise = Math.max(0, 1 - crest);
 
-    var out = { w: body.w, h: body.h + rise, cells: [], rise: rise };
+    var out = { w: body.w, h: body.h + rise, cells: [], rise: rise, top: crest + rise };
     for (var i = 0; i < out.w * out.h; i++) out.cells.push(-1);
 
-    if (placed.length) lay(out, placed[0].grid, placed[0].dx, placed[0].dy + rise);
+    if (back) lay(out, back.grid, back.dx, back.dy + rise);
     lay(out, body, 0, rise);
-    if (placed.length > 1) lay(out, placed[1].grid, placed[1].dx, placed[1].dy + rise);
+    if (front) lay(out, front.grid, front.dx, front.dy + rise);
 
     function opaque(x, y) {
       return x >= 0 && y >= 0 && x < out.w && y < out.h && out.cells[y * out.w + x] >= 0;
@@ -114,8 +135,10 @@
     }
     for (var h = 0; h < holes.length; h++) out.cells[holes[h]] = line;
 
+    if (options.flip) mirror(out);
+
     return out;
   }
 
-  return { gridOf: gridOf, dress: dress };
+  return { gridOf: gridOf, dress: dress, mirror: mirror };
 }));

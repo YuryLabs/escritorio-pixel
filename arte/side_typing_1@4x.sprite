@@ -1,0 +1,47 @@
+# Frame 1 do sub de perfil (arte nossa, nao do pixtuoid): a mesma grade de
+# side_seated com a MAO baixada duas linhas — cols 24..27 passam das linhas 30..32
+# para 31..33 e a sombra da mao vai para a linha 34. So a mao muda, igual ao que a
+# pack faz entre typing_0 e typing_1, entao cada agente continua recolorindo pelo
+# proprio slot de pele.
+@frame 0
+@mark head.side 16 12
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+. . . . . . . . . . . . . . . S S S S S S S S S . . . . . . . .
+. . . . . . . . . . . . . . s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S e e S S S . . . . . .
+. . . . . . . . . . . . . s s S S S S S S e e S S S S . . . . .
+. . . . . . . . . . . . . s s S S S S S S e e S S S S . . . . .
+. . . . . . . . . . . . . s s S S S S S S e e S S S . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . s s S S S S S S S S S S . . . . . . .
+. . . . . . . . . . . . . . s S S S S S S S S i i . . . . . . .
+. . . . . . . . . . . . . . . S S S S S S S S S . . . . . . . .
+. . . . . . . . . . . . . i i i i i i s s s s . . . . . . . . .
+. . . . . . . . . . . . . i i i i i i s s . . . . . . . . . . .
+. . . . . . . . . . . . . i i i i i i . . . . . . . . . . . . .
+. . . . . . . . . W W B B i i i i i i B B B . . . . . . . . . .
+. . . . . . . . . W W B v v v v v B B v v v . . . . . . . . . .
+. . . . . . . . . W W B v v v v v B B v v v . . . . . . . . . .
+. . . . . . . . . W W B v v v v B B B B B B B B . . . . . . . .
+. . . . . . . . . W W B v v v v B B B B B B B B S S S S . . . .
+. . . . . . . . . W W B B B B B B B B B B B B B S S S S . . . .
+. . . . . . . . . W W B B B B B v v v v v v v s S S S S . . . .
+. . . . . . . . . W W B B B B B B B B v v v . s s s s . . . . .
+. . . . . . . . . W W B B B B B B B B v v v . . . . . . . . . .
+. . . . . . . . . ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( . . . .
+. . . . . . . . . P P P P P P P P P P P P P P P P p p p . . . .
+. . . . . . . . . P P P P P P P P P P P P P P P P p p p . . . .
+. . . . . . . . . P P P P P P P P P P P P P P P P p p p . . . .
