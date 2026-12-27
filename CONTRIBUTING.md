@@ -78,6 +78,8 @@ change layout math, you do not need the pack — the committed JSON is enough.
 
 ## Style
 
+- Files are LF with two-space indent, pinned by `.gitattributes` and `.editorconfig` — on a Windows
+  machine with `core.autocrlf=true` that is what keeps a diff to the lines you actually touched.
 - Code and identifiers in English. Comments and project docs in Portuguese (see
   [STATUS.md](STATUS.md) and [docs/historico.md](docs/historico.md)).
 - Conventional Commits: `feat(studio): ...`, `fix(hook): ...`, `docs: ...`, `test: ...`. One
