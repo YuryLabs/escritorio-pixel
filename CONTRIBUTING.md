@@ -27,6 +27,11 @@ node tools/preview.js out.png 2 0 330 21 niteroi pt-BR   # still of the whole ro
 window view, language, plus `--clean` and `--idle`. It renders through the same
 `tools/lib/board.js` the checks use, so a screenshot and a ruler agree.
 
+The screenshots in the READMEs and in the releases use `en`, so the showcase reads as one
+language. The same frame in Portuguese or Spanish is that last argument changed — desk names,
+state balloons and all go through `translateLabel` / `translateDoing` in `public/js/scene.js`,
+so a print never needs a second renderer.
+
 ## Verify before you open a PR
 
 ```bash

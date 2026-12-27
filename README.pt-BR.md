@@ -19,7 +19,7 @@ As sessões de **Qoder**, **Antigravity** e **Claude Code** deste PC viram perso
 
 | A mesa enquanto trabalha | Um chat esperando sua resposta |
 | :---: | :---: |
-| ![Dono sentado, sub digitando na quina, supervisor em pé na beira da mesa, cartão de side task no tampo](docs/mesa-viva.gif) | ![Balão âmbar "esperando você" com a marca de alerta sobre o agente sentado](docs/alerta-espera.gif) |
+| ![Dono sentado, sub digitando na quina, supervisor em pé na beira da mesa, cartão de side task no tampo](docs/mesa-viva.gif) | ![Balão âmbar "waiting for you" com a marca de alerta sobre o agente sentado](docs/alerta-espera.gif) |
 
 À esquerda: o dono atrás do monitor, o **sub** de perfil digitando no teclado que ele mesmo carregou, o **supervisor** em pé de braços cruzados na quina oeste da mesa e o cartão `SIDE / DESK` de uma janela lateral. À direita: o balão de estado fica âmbar com um `!` quando o chat precisa de você.
 
