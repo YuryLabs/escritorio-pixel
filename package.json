@@ -1,13 +1,13 @@
 {
   "name": "escritorio-pixel",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Real-time pixel-art studio where your AI coding agents sit at their desks — zero dependencies, built to run on an iPad 2.",
   "license": "MIT",
   "type": "commonjs",
   "main": "server.js",
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "start": "node server.js",

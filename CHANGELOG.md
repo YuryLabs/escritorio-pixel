@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-27
+
+### Fixed
+
+- **The documented Node floor was one release line too low.** The READMEs and `engines` asked for
+  Node 22.5+, because `node:sqlite` was *added* there — but from v22.5.0 through v22.12.x the module
+  only loads behind `--experimental-sqlite`, so `lib/qoder.js` threw
+  `ERR_UNKNOWN_BUILTIN_MODULE` on a fresh 22.5 install. The flag requirement was dropped in
+  v23.4.0 and v22.13.0, so the floor is now **Node 22.13+**. Caught by the first CI run: the
+  Node 22.5 job failed `check-qoder` and `check-server` while the Node 24 job passed all eleven
+  suites (and the "no suite writes inside the repository" rule) on a clean Windows runner.
+
+### Changed
+
+- The CI matrix tests Node 22.13 and 24 instead of 22.5 and 24.
+- `.editorconfig` pins LF, UTF-8 and two-space indent to match `.gitattributes`, so an editor on a
+  Windows box with `core.autocrlf=true` stops rewriting whole files.
+
 ## [0.2.0] - 2026-12-27
 
 The release that turned the floor from "a list of statuses with sprites" into a studio
@@ -78,5 +96,6 @@ where each chat is identifiable and each helper reads as what it is.
   views, five themes, three languages, the `/config` panel with QR pairing, Web Audio alert
   chimes, waiting-for-user detection, subagent filtering and a responsive canvas fit.
 
+[0.2.1]: https://github.com/YuryLabs/escritorio-pixel/releases/tag/v0.2.1
 [0.2.0]: https://github.com/YuryLabs/escritorio-pixel/releases/tag/v0.2.0
 [0.1.0]: https://github.com/YuryLabs/escritorio-pixel/releases/tag/v0.1.0
