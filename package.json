@@ -1,0 +1,44 @@
+{
+  "name": "escritorio-pixel",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Real-time pixel-art studio where your AI coding agents sit at their desks — zero dependencies, built to run on an iPad 2.",
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "demo": "node server.js --demo",
+    "test": "node tools/check-all.js",
+    "check": "node tools/check-all.js",
+    "art": "node tools/build-art.js",
+    "preview": "node tools/preview.js preview.png 2 0 330 21 niteroi pt-BR",
+    "filmstrip": "node tools/filmstrip.js",
+    "install-hooks": "node tools/install-hooks.js",
+    "uninstall-hooks": "node tools/install-hooks.js --remove"
+  },
+  "keywords": [
+    "pixel-art",
+    "canvas",
+    "es5",
+    "ipad-2",
+    "dashboard",
+    "qoder",
+    "antigravity",
+    "claude-code",
+    "agent-hooks",
+    "zero-dependencies"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YuryLabs/escritorio-pixel.git"
+  },
+  "bugs": {
+    "url": "https://github.com/YuryLabs/escritorio-pixel/issues"
+  },
+  "homepage": "https://github.com/YuryLabs/escritorio-pixel#readme",
+  "notes": "No dependencies and no lockfile by design — see CONTRIBUTING.md. Files exist so `npm test` works; the app is run with plain `node`."
+}

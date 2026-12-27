@@ -1,0 +1,60 @@
+name: "Report a bug"
+description: "The floor renders wrong, a desk is stuck, a hook does not fire, or a suite fails."
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Two things make a bug here fixable fast: the **verbatim** output of the failing suite and
+        a **picture** of the floor. Please include both.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: One or two sentences. What you saw versus what you expected.
+      placeholder: The supervisor's head disappears behind the state balloon on desk 3.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands, including the mode (`--demo`, `--test` or live) and any `ESCRITORIO_*` variable you set.
+      value: |
+        1. `node server.js --demo`
+        2. Open `http://localhost:3000/` …
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Verbatim output
+      description: Paste the tail of `node tools/check-all.js` (or the server's stderr) unchanged. Do not summarize it.
+      render: shell
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where does it show up?
+      options:
+        - iPad 2 (Safari 9)
+        - Desktop browser
+        - `/config` panel
+        - The server / a hook
+        - A check suite
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Version and platform
+      description: Output tag or commit (`git rev-parse --short HEAD`), `node -v`, OS.
+      placeholder: "0.2.0 / a1b2c3d — Node 26.14 — Windows 11 24H2"
+    validations:
+      required: true
+  - type: textarea
+    id: shots
+    attributes:
+      label: Screenshots
+      description: Drag in a photo of the tablet or a `node tools/preview.js out.png 2 0 330 21 niteroi pt-BR` render. A photo of the real iPad 2 is the most useful artifact in this project.

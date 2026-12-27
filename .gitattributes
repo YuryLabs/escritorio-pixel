@@ -1,0 +1,29 @@
+# Normaliza final de linha para que o diff nao mude ao trocar de maquina.
+* text=auto eol=lf
+
+*.js   text eol=lf
+*.mjs  text eol=lf
+*.json text eol=lf
+*.md   text eol=lf
+*.sprite text eol=lf
+*.toml text eol=lf
+*.html text eol=lf
+*.css  text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.svg  text eol=lf
+
+# PowerShell 5.1 lida melhor com CRLF e precisa de BOM para acentos.
+*.ps1  text eol=crlf
+
+*.png  binary
+*.gif  binary
+*.jpg  binary
+*.jpeg binary
+*.ico  binary
+*.icns binary
+*.woff binary
+*.woff2 binary
+
+# O atlas de sprites e gerado pelo tools/build-art.js: nao vale revisar linha a linha.
+public/office-art.json linguist-generated

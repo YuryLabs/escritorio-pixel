@@ -2,68 +2,157 @@
 
 # Escritório Pixel
 
-A real-time **pixel art AI studio** designed to be ultra-lightweight and run smoothly on **old/legacy tablets, spare phones, or any second screen**, showing your local AI coding sessions (**Qoder**, **Antigravity**, and **Claude Code**) working at their desks from a minimal Node.js server.
+[![checks](https://github.com/YuryLabs/escritorio-pixel/actions/workflows/verify.yml/badge.svg)](https://github.com/YuryLabs/escritorio-pixel/actions/workflows/verify.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![node: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
+[![dependencies: 0](https://img.shields.io/badge/dependencies-0-green.svg)](package.json)
 
-![Escritório Pixel — live studio preview](docs/preview.png)
+A real-time **pixel-art studio where your AI coding agents sit at their desks** — and it is built to run, smoothly, on a 2011 tablet.
 
-| Tokyo / Mount Fuji (night) | Paris / Eiffel Tower (night) |
+**Qoder**, **Antigravity** and **Claude Code** sessions on this PC appear as characters working at 12 fixed desks: they type, carry a keyboard to the table, get a `sub` or a `sup` beside them, stand up to grab coffee, fall asleep on the sofa, and put up a balloon when they need you. The whole front end is **pure ES5 on a canvas** and the whole back end is **native Node modules** — there is nothing to install.
+
+![The studio at 1024×768, the exact screen of an iPad 2](docs/preview.png)
+
+---
+
+## In motion
+
+| The desk while it works | A chat waiting for your answer |
 | :---: | :---: |
-| ![Tokyo view](docs/preview-tokyo.png) | ![Paris view](docs/preview-paris.png) |
+| ![Owner seated, sub typing on the corner, supervisor standing at the desk edge, side-task card on the table](docs/mesa-viva.gif) | ![Amber "waiting for you" balloon with the alert mark over the seated agent](docs/alerta-espera.gif) |
+
+Left: the owner behind the monitor, the **sub** in profile typing on the keyboard it carried in, the **supervisor** standing arms-crossed at the west corner, and the `SIDE / DESK` card of a side chat. Right: the state balloon turns amber with an `!` when the chat needs you.
 
 ---
 
 ## Features
 
-- **Zero external dependencies:** built strictly with native Node.js modules (`node:sqlite`, `http`, `fs`, `zlib`, `crypto`). No `npm install` required.
-- **Ultra-lightweight & built for old/legacy tablets:** pure ES5 Canvas frontend, sprite baking cache, adaptive frame pacing, `ETag` + `gzip` compression, and automatic reconnection (`ping`/`pong` + `bootId`/`assets`) across PC reboots or sleep.
-- **3 AI coding agents supported:** **Qoder** (SQLite read-only + 10 hook events), **Antigravity** (local annotations/tasks + 4 hook events), and **Claude Code** (9 hook events).
-- **7 panoramic window views (day / dawn / dusk / night):** Niterói / Guanabara Bay, Tokyo / Mount Fuji, Paris / Eiffel Tower, New York / Manhattan, Egypt / Pyramids of Giza, Deep Space, and Closed Wall.
-- **5 themes & 3 UI languages:** `pt-BR`, `en`, and `es` switched live from `/config` (`tokyo-night`, `midnight`, `nord`, `amber-dark`, `light`).
-- **Web Control Panel (`/config`):** instant SVG QR Code (`http://<your-pc>.local:3000/`), Web Audio alerts on tablet, live Demo Mode toggle, read-only hook status, idle desk cleanup, and smart `attention` (5 min / viewed) & `error` (10 min / viewed) expiration.
-- **Living pixel studio:** 12 fixed desks in 2 islands (4×3), subagents (`sub`) and supervisors (`sup`) with per-call tracking, monitor glow per agent, flying token stack (`tokenPop`), real wall clock, and meaningful idle wandering (coffee, water cooler, windows, sofa, bookshelf, coat rack) without desk collisions.
+### Zero dependencies, built for legacy screens
+- **No `npm install`, ever.** Only native Node modules: `node:sqlite`, `http`, `fs`, `zlib`, `crypto`, `os`, `path`.
+- **iPad 2 (iOS 9.3.5 / Safari 9) is a first-class target:** the front end is ES5 only — `var` and `function`, no `let`/`const`, arrow, `class`, template literal or `fetch` — and the rule is enforced by `node tools/check-es5.js`, not by convention.
+- **Cheap by design:** sprite baking cache, adaptive frame pacing, `ETag` + `gzip`, and automatic reconnection (`ping`/`pong` + `bootId`/`assets`) so the tablet survives a PC reboot or the screen sleeping.
+
+### Three agents, read the way each one stores truth
+- **Qoder** — read-only SQLite (`chat_sessions`) plus **10 hook events**; side chats are detected from the schema itself (`side_chat_closed_at` / lifecycle state), so a closed window really leaves the floor.
+- **Antigravity** — local `annotations/*.pbtxt`, `.system_generated` mtimes and open tasks, plus **4 hook events**.
+- **Claude Code** — **9 hook events**.
+- Hooks answer `{}` on stdout immediately and `POST` with a 100 ms timeout, so **the office can never stall an agent turn**.
+
+### A studio floor, not a status list
+- **12 fixed desks in 2 islands (4×3)**, each numbered `1..12` on the back of its monitor in a hand-built 5×7 pixel font; the main character also wears its desk number on the chest when it walks away from the table.
+- **Subagents (`sub`) and supervisors (`sup`) on the same desk at the same time.** The sub arrives carrying a stool and a keyboard, sits on the corner and types with both hands; the supervisor stands arms-crossed at the desk edge, nods slowly and reads as *watching*, not working. Counts like `sub x3` stack per kind.
+- **Side chats get a folded `SIDE / DESK` card** on the table, carried in and out by hand.
+- **State balloons** (`working`, `thinking`, `waiting for you`, `error`, `attention`, `sleeping`…) in three languages, with the amber alert mark when the chat needs you.
+- **Idle life that respects geometry:** coffee machine, water cooler, window gazebo, sofa with three reserved seats, bookshelf, coat rack — nobody sits on a lap, nobody walks through a desk, and the traffic rules are measured, not eyeballed.
+- **Real wall clock, per-agent monitor glow, flying token stack** (`tokenPop`) that grows with the session.
+
+### Seven window views, five themes, three languages
+`niteroi` (Guanabara Bay), `tokyo` (Mount Fuji), `paris` (Eiffel Tower), `nyc`, `cairo`, `space`, `none` — each with day / dawn / dusk / night — over `tokyo-night`, `midnight`, `nord`, `amber-dark` and `light`, in `pt-BR`, `en` and `es`, all switched live.
+
+| Niterói by day | Tokyo by night | Paris by night | Deep space |
+| :---: | :---: | :---: | :---: |
+| ![Guanabara Bay in daylight](docs/preview-dia.png) | ![Mount Fuji at night](docs/preview-tokyo.png) | ![Eiffel Tower at night](docs/preview-paris.png) | ![Orbit and station](docs/preview-space.png) |
+
+### Control panel at `/config`
+SVG QR code for `http://<your-pc>.local:3000/`, theme, window view, idle-desk cleanup, sound alerts, restart rule, live hook status and a demo mode — from the PC browser, no config file editing.
 
 ---
 
-## Quick Start
+## How it works
 
-1. **Install hooks** (safe, creates dated backups, reversible with `--remove`):
-   ```bash
-   node tools/install-hooks.js
-   ```
-2. **Start the server:**
-   ```bash
-   node server.js          # live mode (port 3000)
-   node server.js --demo   # demo mode without reading disk
-   ```
-3. **Open on your tablet or second screen:** visit `http://localhost:3000/config` on your PC and scan the QR Code (or open `http://<your-pc>.local:3000/`).
-4. **Optional Windows auto-start** (adds a shortcut in your Startup folder):
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File tools/install-startup.ps1
-   ```
-   *(Use `-DryRun` to preview or `-Remove` to uninstall.)*
+```mermaid
+flowchart LR
+  Q[Qoder] -->|10 events| H[hooks/escritorio-hook.js]
+  A[Antigravity] -->|4 events| H
+  C[Claude Code] -->|9 events| H
+  H -->|"POST /state ≤ 8 KB, 100 ms"| S[server.js]
+  Q -.->|read-only SQLite| R1[lib/qoder.js]
+  A -.->|annotations + tasks| R2[lib/antigravity.js]
+  R1 --> S
+  R2 --> S
+  S --> RM[lib/room.js<br/>12 desks]
+  RM -->|WebSocket snapshot| P[public/js/office.js]
+  P --> SC[scene.js + compose.js<br/>ES5 canvas]
+  ART[arte/*.sprite + pack.toml] -->|tools/build-art.js| J[public/office-art.json]
+  J --> SC
+```
+
+- **`server.js`** owns the HTTP/WS port, the state inbox and the tick.
+- **`lib/room.js`** turns notices and disk reads into desks (64-desk ceiling, optional expiry of idle ones).
+- **`public/js/scene.js`** draws the room; **`compose.js`** assembles a character from body + hair + prop layers using the sprite `@mark` anchors.
+- **`tools/build-art.js`** compiles the pixtuoid pack plus the sprites authored in `arte/` into one `public/office-art.json`.
+
+---
+
+## Quick start
+
+Requires **Node.js 22.5+** for the built-in `node:sqlite` (developed on Node 26). No dependencies to install.
+
+```bash
+node tools/install-hooks.js   # safe: dated backups, reversible with --remove
+node server.js                # live mode on port 3000
+node server.js --demo         # demo floor, reads no disk
+```
+
+Then open `http://localhost:3000/config` on the PC and scan the QR code from the tablet (or go straight to `http://<your-pc>.local:3000/`).
+
+On Windows, `powershell -ExecutionPolicy Bypass -File tools/install-startup.ps1` adds a Startup shortcut so the server comes back with the PC (`-DryRun` to preview, `-Remove` to uninstall).
 
 ---
 
 ## Verification
 
-Run the 11 zero-dependency verification suites:
+Eleven zero-dependency suites, no network and no fixture database:
 
-```powershell
-$checks = @('es5','config','scene','sessions','room','hook','antigravity','qoder','server','live','install')
-foreach ($c in $checks) { node "tools\check-$c.js" }
+```bash
+node tools/check-all.js     # every suite, non-zero exit on the first failure
+node tools/check-all.js scene   # or run one: es5 config scene sessions room hook
+                              # antigravity qoder server live install
+```
+
+`.github/workflows/verify.yml` runs exactly that on a Windows runner with Node 22.5 and 24, and
+fails if any suite writes inside the repository.
+
+| Suite | What it pins down |
+| :--- | :--- |
+| `es5` | every `public/js/*.js` stays iPad 2-safe |
+| `scene` | desk geometry, helper anchors, paint order, badge placement, traffic, balloon translations |
+| `room` / `sessions` | desks are built from notices and disk, and the session format stays agent-neutral |
+| `hook` | the hook answers instantly, posts state and never blocks an agent |
+| `qoder` / `antigravity` | the read-only readers, including side-chat and subtask detection |
+| `server` / `live` | the HTTP/WS surface and the floor assembling itself from real hook traffic |
+| `install` | the hook installer only ever touches its own entries (runs entirely in `os.tmpdir()`) |
+
+Static art is rebuilt with `node tools/build-art.js`; a still of the whole room renders with `node tools/preview.js out.png 2 0 330 21 niteroi pt-BR`.
+
+---
+
+## Privacy & security
+
+- Mutations (`POST /state`, `POST /api/*`) are accepted from **loopback only** (`127.0.0.1` / `::1`); the tablet path is read-only.
+- Disk readers are strictly **read-only** (`readOnly: true` for SQLite) and the page never receives transcripts, prompts or secrets — only state, label, tokens and helper counts.
+- The hook installer merges entries by marker and writes dated backups, so it cannot clobber another tool's hooks; `--remove` is reversible.
+- See [SECURITY.md](SECURITY.md) for the threat model and how to report a problem.
+
+---
+
+## Repository layout
+
+```
+server.js              HTTP + WebSocket + tick
+lib/                   readers (qoder, antigravity), room, sessions, agents, config, ws-server
+public/js/             ES5 front end: scene, compose, view, office, config page
+public/office-art.json compiled sprite atlas (pack + arte/)
+arte/                  sprites authored for this project
+hooks/                 the one script Qoder / Antigravity / Claude Code call
+tools/                 build-art, preview, install-hooks and the 11 check-* suites
+.github/               CI workflow and issue / pull-request templates
+docs/                  screenshots, GIFs and the measurement history
 ```
 
 ---
 
-## Privacy & Security
+## Credits & license
 
-- All state mutations (`POST /state`, `POST /api/*`) are restricted to loopback (`127.0.0.1` / `::1`).
-- Disk readers (`lib/qoder.js`, `lib/antigravity.js`) are strictly read-only (`readOnly: true` for SQLite) and never expose transcripts or secrets to the browser.
-- Hook scripts respond immediately on stdout (`{}`) with a 100 ms `POST` timeout so they never block an agent turn.
-
----
-
-## Credits & License
-
-- Licensed under the [MIT License](LICENSE).
-- Pixel art character/furniture base inspired by **pixtuoid** (MIT).
+- Licensed under the [MIT License](LICENSE). Change history in [CHANGELOG.md](CHANGELOG.md); contribution rules in [CONTRIBUTING.md](CONTRIBUTING.md).
+- Pixel-art characters and furniture base inspired by **[pixtuoid](https://github.com/pixtuoid)** (MIT); the studio floor, the desk identity system, the sub/supervisor poses and the window views are drawn for this project and compiled by `tools/build-art.js`.

@@ -1,0 +1,46 @@
+name: "Ask for a feature"
+description: "A new pose, a new signal on the floor, a new reader, a new panel control."
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before writing the request, keep the two hard rules in mind — they decide most design
+        questions here: **no dependency may be added**, and **every byte shipped to the browser
+        must stay ES5** so an iPad 2 from 2011 can parse it.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is missing on the floor today
+      description: The concrete situation you hit, not the solution you already picked.
+      placeholder: When three subagents run on one chat I cannot tell how many are working.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What you would like to see
+      description: Behaviour, not implementation. Mention the sprite, balloon or plate involved if you know it.
+    validations:
+      required: true
+  - type: dropdown
+    id: rules
+    attributes:
+      label: Does your idea stay inside the two rules?
+      description: If it needs a package or modern JavaScript, say so and explain why — that discussion is welcome, it just needs to happen first.
+      options:
+        - "Yes: native Node and ES5 only"
+        - "It needs a dependency (explain below)"
+        - "It needs syntax Safari 9 cannot parse (explain below)"
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Including "do nothing", if that is a reasonable outcome.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sketch or reference
+      description: A drawing, a screenshot with annotations, or a frame from another game that shows the feel you want.

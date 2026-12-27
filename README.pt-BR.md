@@ -2,68 +2,151 @@
 
 # Escritório Pixel
 
-Um **estúdio em pixel art em tempo real**, super leve e feito para rodar liso até em **tablets antigos, celulares parados ou qualquer segunda tela**, mostrando suas sessões locais de IA (**Qoder**, **Antigravity** e **Claude Code**) trabalhando nas mesas a partir de um servidor Node.js enxuto.
+[![checks](https://github.com/YuryLabs/escritorio-pixel/actions/workflows/verify.yml/badge.svg)](https://github.com/YuryLabs/escritorio-pixel/actions/workflows/verify.yml)
+[![licença: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![node: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
+[![dependências: 0](https://img.shields.io/badge/dependencies-0-green.svg)](package.json)
 
-![Escritório Pixel — prévia ao vivo do estúdio](docs/preview.png)
+Um **estúdio em pixel art em tempo real onde seus agentes de IA ficam sentados nas mesas deles** — feito para rodar liso até num tablet de 2011.
 
-| Tóquio / Monte Fuji (noite) | Paris / Torre Eiffel (noite) |
+As sessões de **Qoder**, **Antigravity** e **Claude Code** deste PC viram personagens trabalhando em 12 mesas fixas: eles digitam, carregam um teclado até a mesa, ganham um `sub` ou um `sup` ao lado, levantam para pegar café, cochilam no sofá e erguem um balão quando precisam de você. O front inteiro é **ES5 puro num canvas** e o back inteiro são **módulos nativos do Node** — não tem nada para instalar.
+
+![O estúdio em 1024×768, a tela exata de um iPad 2](docs/preview.png)
+
+---
+
+## Em movimento
+
+| A mesa enquanto trabalha | Um chat esperando sua resposta |
 | :---: | :---: |
-| ![Vista de Tóquio](docs/preview-tokyo.png) | ![Vista de Paris](docs/preview-paris.png) |
+| ![Dono sentado, sub digitando na quina, supervisor em pé na beira da mesa, cartão de side task no tampo](docs/mesa-viva.gif) | ![Balão âmbar "esperando você" com a marca de alerta sobre o agente sentado](docs/alerta-espera.gif) |
+
+À esquerda: o dono atrás do monitor, o **sub** de perfil digitando no teclado que ele mesmo carregou, o **supervisor** em pé de braços cruzados na quina oeste da mesa e o cartão `SIDE / DESK` de uma janela lateral. À direita: o balão de estado fica âmbar com um `!` quando o chat precisa de você.
 
 ---
 
 ## Funcionalidades
 
-- **Zero dependências externas:** construído apenas com módulos nativos do Node.js (`node:sqlite`, `http`, `fs`, `zlib`, `crypto`). Não precisa de `npm install`.
-- **Super leve e feito para tablets antigos:** frontend em Canvas ES5 puro, cache de sprites pré-renderizados, cadência adaptativa de quadros, `ETag` + compressão `gzip` e reconexão automática (`ping`/`pong` + `bootId`/`assets`) ao reiniciar ou suspender o PC.
-- **3 agentes de código suportados:** **Qoder** (SQLite read-only + 10 eventos de hook), **Antigravity** (anotações/tarefas locais + 4 eventos de hook) e **Claude Code** (9 eventos de hook).
-- **7 vistas panorâmicas na janela (dia / amanhecer / entardecer / noite):** Niterói / Baía de Guanabara, Tóquio / Monte Fuji, Paris / Torre Eiffel, Nova York / Manhattan, Egito / Pirâmides de Gizé, Espaço Sideral e Parede Fechada.
-- **5 temas e 3 idiomas na interface:** `pt-BR`, `en` e `es` trocados ao vivo pelo `/config` (`tokyo-night`, `midnight`, `nord`, `amber-dark`, `light`).
-- **Painel de Controle Web (`/config`):** QR Code SVG instantâneo (`http://<seu-pc>.local:3000/`), alertas Web Audio no tablet, botão de Modo Demonstração ao vivo, status dos hooks em somente leitura, limpeza de mesas paradas e expiração inteligente de `attention` (5 min / visualizado) e `error` (10 min / visualizado).
-- **Estúdio vivo em pixel art:** 12 mesas fixas em 2 ilhas (4×3), subagentes (`sub`) e supervisores (`sup`) com contagem por chamada, brilho do monitor por agente, pilha de tokens animada (`tokenPop`), relógio de parede real e passeio com sentido (café, bebedouro, janela, sofá, estante, cabideiro) sem atravessar mesas.
+### Zero dependências, feito para telas antigas
+- **Nenhum `npm install`, nunca.** Só módulos nativos do Node: `node:sqlite`, `http`, `fs`, `zlib`, `crypto`, `os`, `path`.
+- **iPad 2 (iOS 9.3.5 / Safari 9) é alvo de primeira classe:** o front usa só ES5 — `var` e `function`, sem `let`/`const`, arrow, `class`, template literal ou `fetch` — e a regra é vigiada por `node tools/check-es5.js`, não por costume.
+- **Barato por construção:** cache de sprites montados, cadência adaptativa de quadros, `ETag` + `gzip` e reconexão automática (`ping`/`pong` + `bootId`/`assets`), então o tablet sobrevive a reinício do PC ou a tela que dormiu.
+
+### Três agentes, lidos do jeito que cada um guarda a verdade
+- **Qoder** — SQLite somente leitura (`chat_sessions`) mais **10 eventos de hook**; as janelas laterais saem do chão pelo próprio schema (`side_chat_closed_at` / estado de ciclo de vida).
+- **Antigravity** — `annotations/*.pbtxt` locais, mtimes de `.system_generated` e tarefas abertas, mais **4 eventos de hook**.
+- **Claude Code** — **9 eventos de hook**.
+- O hook responde `{}` no stdout na hora e faz `POST` com timeout de 100 ms: **o escritório nunca trava o turno de um agente**.
+
+### Uma sala de estúdio, não uma lista de status
+- **12 mesas fixas em 2 ilhas (4×3)**, cada uma numerada de `1` a `12` na traseira do monitor numa fonte 5×7 desenhada à mão; o personagem principal também leva o número da mesa no peito quando sai dela.
+- **Subagente (`sub`) e supervisor (`sup`) na mesma mesa ao mesmo tempo.** O sub chega carregando banquinho e teclado, senta na quina e digita com as duas mãos; o supervisor fica em pé de braços cruzados na beira da mesa, acena devagar e lê "vigiando", não "trabalhando". Contagens como `sub x3` somam por tipo.
+- **Janela lateral ganha um cartão `SIDE / DESK`** dobrado em pé no tampo, carregado na mão na entrada e na saída.
+- **Balões de estado** (`working`, `thinking`, `esperando você`, `error`, `attention`, `sleeping`…) em três idiomas, com a marca âmbar de alerta quando o chat precisa de você.
+- **Vida ociosa que respeita a geometria:** máquina de café, bebedouro, janela, sofá com três lugares reservados, estante, cabideiro — ninguém senta no colo de ninguém e ninguém atravessa mesa; as regras de trânsito são medidas, não olhadas.
+- **Relógio de parede real, brilho de monitor por agente e pilha de tokens voando** (`tokenPop`) que cresce com a sessão.
+
+### Sete vistas na janela, cinco temas, três idiomas
+`niteroi` (Baía de Guanabara), `tokyo` (Monte Fuji), `paris` (Torre Eiffel), `nyc`, `cairo`, `space` e `none` — cada uma com dia / amanhecer / entardecer / noite — sobre `tokyo-night`, `midnight`, `nord`, `amber-dark` e `light`, em `pt-BR`, `en` e `es`, tudo trocado ao vivo.
+
+| Niterói de dia | Tóquio à noite | Paris à noite | Espaço sideral |
+| :---: | :---: | :---: | :---: |
+| ![Baía de Guanabara em plena luz](docs/preview-dia.png) | ![Monte Fuji à noite](docs/preview-tokyo.png) | ![Torre Eiffel à noite](docs/preview-paris.png) | ![Órbita e estação](docs/preview-space.png) |
+
+### Painel em `/config`
+QR Code SVG para `http://<seu-pc>.local:3000/`, tema, vista da janela, limpeza de mesa parada, sons, regra de reinício, status dos hooks e modo demonstração — no navegador do PC, sem editar arquivo de configuração.
 
 ---
 
-## Início Rápido
+## Como funciona
 
-1. **Instale os hooks** (seguro, cria backups datados e é reversível com `--remove`):
-   ```bash
-   node tools/install-hooks.js
-   ```
-2. **Inicie o servidor:**
-   ```bash
-   node server.js          # modo ao vivo (porta 3000)
-   node server.js --demo   # modo demonstração sem ler o disco
-   ```
-3. **Abra no tablet ou segunda tela:** acesse `http://localhost:3000/config` no PC e escaneie o QR Code (ou abra `http://<seu-pc>.local:3000/`).
-4. **Inicialização automática opcional no Windows** (cria um atalho na pasta Inicializar):
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File tools/install-startup.ps1
-   ```
-   *(Use `-DryRun` para simular ou `-Remove` para remover.)*
+```mermaid
+flowchart LR
+  Q[Qoder] -->|10 eventos| H[hooks/escritorio-hook.js]
+  A[Antigravity] -->|4 eventos| H
+  C[Claude Code] -->|9 eventos| H
+  H -->|"POST /state ≤ 8 KB, 100 ms"| S[server.js]
+  Q -.->|SQLite somente leitura| R1[lib/qoder.js]
+  A -.->|anotações + tarefas| R2[lib/antigravity.js]
+  R1 --> S
+  R2 --> S
+  S --> RM[lib/room.js<br/>12 mesas]
+  RM -->|snapshot por WebSocket| P[public/js/office.js]
+  P --> SC[scene.js + compose.js<br/>canvas ES5]
+  ART[arte/*.sprite + pack.toml] -->|tools/build-art.js| J[public/office-art.json]
+  J --> SC
+```
+
+- **`server.js`** cuida da porta HTTP/WS, da caixa de entrada de avisos e do tick.
+- **`lib/room.js`** transforma avisos e leituras de disco em mesas (teto de 64, expiração opcional das paradas).
+- **`public/js/scene.js`** desenha a sala; **`compose.js`** monta o personagem das camadas de corpo, cabelo e objeto usando as marcas `@mark` do sprite.
+- **`tools/build-art.js`** compila o pack do pixtuoid mais os sprites autorados em `arte/` num único `public/office-art.json`.
+
+---
+
+## Início rápido
+
+Requer **Node.js 22.5+** pelo `node:sqlite` embutido (desenvolvido no Node 26). Nenhuma dependência para instalar.
+
+```bash
+node tools/install-hooks.js   # seguro: backups datados, reversível com --remove
+node server.js                # modo ao vivo na porta 3000
+node server.js --demo         # sala de demonstração, sem ler disco
+```
+
+Depois abra `http://localhost:3000/config` no PC e escaneie o QR Code no tablet (ou vá direto em `http://<seu-pc>.local:3000/`).
+
+No Windows, `powershell -ExecutionPolicy Bypass -File tools/install-startup.ps1` cria um atalho na pasta Inicializar para o servidor voltar junto com o PC (`-DryRun` simula, `-Remove` desfaz).
 
 ---
 
 ## Verificação
 
-Rode as 11 suítes de verificação sem dependências:
+Onze suítes sem dependência, sem rede e sem banco de exemplo:
 
-```powershell
-$checks = @('es5','config','scene','sessions','room','hook','antigravity','qoder','server','live','install')
-foreach ($c in $checks) { node "tools\check-$c.js" }
+```bash
+for c in es5 config scene sessions room hook antigravity qoder server live install; do node "tools/check-$c.js"; done
+```
+
+| Suíte | O que ela prende |
+| :--- | :--- |
+| `es5` | todo `public/js/*.js` continua seguro no iPad 2 |
+| `scene` | geometria das mesas, âncoras dos helpers, ordem de pintura, crachás, trânsito e tradução dos balões |
+| `room` / `sessions` | as mesas saem dos avisos e do disco, e o formato da sessão continua neutro entre agentes |
+| `hook` | o hook responde na hora, manda o aviso e nunca bloqueia o agente |
+| `qoder` / `antigravity` | os leitores somente leitura, incluindo side chat e subtarefa |
+| `server` / `live` | a superfície HTTP/WS e a sala se montando com tráfego real de hook |
+| `install` | o instalador só mexe nas entradas dele (roda inteiro em `os.tmpdir()`) |
+
+A arte é recompilada com `node tools/build-art.js`; um retrato da sala inteira sai com `node tools/preview.js out.png 2 0 330 21 niteroi pt-BR`.
+
+---
+
+## Privacidade e segurança
+
+- Mutações (`POST /state`, `POST /api/*`) só são aceitas de **loopback** (`127.0.0.1` / `::1`); o caminho do tablet é somente leitura.
+- Os leitores de disco são estritamente **somente leitura** (`readOnly: true` no SQLite) e a página nunca recebe transcrição, prompt ou segredo — só estado, rótulo, tokens e contagem de helpers.
+- O instalador de hooks faz a mescla por marcador e grava backup datado, então não amassa o hook de outra ferramenta; `--remove` é reversível.
+- Veja [SECURITY.md](SECURITY.md) para o modelo de ameaça e como reportar um problema.
+
+---
+
+## Como o repositório é organizado
+
+```
+server.js              HTTP + WebSocket + tick
+lib/                   leitores (qoder, antigravity), room, sessions, agents, config, ws-server
+public/js/             front ES5: scene, compose, view, office, página de config
+public/office-art.json atlas de sprites compilado (pack + arte/)
+arte/                  sprites autorados para este projeto
+hooks/                 o único script que Qoder / Antigravity / Claude Code chamam
+tools/                 build-art, preview, install-hooks e as 11 suítes check-*
+docs/                  prints, GIFs e o histórico de medições
 ```
 
 ---
 
-## Privacidade e Segurança
+## Créditos e licença
 
-- Todas as mutações de estado (`POST /state`, `POST /api/*`) são restritas a loopback (`127.0.0.1` / `::1`).
-- Os leitores de disco (`lib/qoder.js`, `lib/antigravity.js`) são estritamente somente leitura (`readOnly: true` no SQLite) e nunca expõem transcrições ou segredos para o navegador.
-- O script de hook responde imediatamente no stdout (`{}`) com timeout de 100 ms no `POST`, garantindo que nunca bloqueie o turno do agente.
-
----
-
-## Créditos e Licença
-
-- Distribuído sob a [Licença MIT](LICENSE).
-- Base de sprites em pixel art inspirada em **pixtuoid** (MIT).
+- Distribuído sob a [Licença MIT](LICENSE). Histórico em [CHANGELOG.md](CHANGELOG.md); regras de contribuição em [CONTRIBUTING.md](CONTRIBUTING.md).
+- Base de personagens e móveis em pixel art inspirada em **[pixtuoid](https://github.com/pixtuoid)** (MIT); a sala do estúdio, o sistema de identidade das mesas, as poses de sub e supervisor e as vistas da janela são desenhados para este projeto e compilados pelo `tools/build-art.js`.

@@ -1,0 +1,42 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    # As suites assumem paths e spawn do Windows — o alvo real do projeto e um PC
+    # Windows com um iPad 2 na rede, entao o runner e Windows.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.5', '24']
+    name: eleven suites (Node ${{ matrix.node }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: ES5 purity of public/js
+        run: node tools/check-es5.js
+      - name: eleven suites
+        run: node tools/check-all.js
+      # Toda suite roda em os.tmpdir() e porta livre: se sobrou arquivo rastreado
+      # no working tree, algum check escreveu no repositorio.
+      - name: no suite writes inside the repository
+        shell: pwsh
+        run: |
+          $leaked = git status --porcelain
+          if ($leaked) { $leaked; exit 1 }
