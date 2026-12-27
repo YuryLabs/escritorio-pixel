@@ -8,17 +8,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **The documented Node floor was one release line too low.** The READMEs and `engines` asked for
-  Node 22.5+, because `node:sqlite` was *added* there — but from v22.5.0 through v22.12.x the module
-  only loads behind `--experimental-sqlite`, so `lib/qoder.js` threw
-  `ERR_UNKNOWN_BUILTIN_MODULE` on a fresh 22.5 install. The flag requirement was dropped in
-  v23.4.0 and v22.13.0, so the floor is now **Node 22.13+**. Caught by the first CI run: the
-  Node 22.5 job failed `check-qoder` and `check-server` while the Node 24 job passed all eleven
-  suites (and the "no suite writes inside the repository" rule) on a clean Windows runner.
+- **The documented Node floor was wrong, and continuous integration is what proved it.** The READMEs
+  and `engines` asked for Node 22.5+, because `node:sqlite` was *added* there — but v22.5.0 through
+  v22.12.x cannot import it without `--experimental-sqlite`, so a fresh 22.5 install threw
+  `ERR_UNKNOWN_BUILTIN_MODULE` in `lib/qoder.js`. Raising the floor to 22.13 was still not enough:
+  the module loads there, yet it prints `ExperimentalWarning: SQLite is an experimental feature` on
+  stderr, and a **silent stderr** is an assertion of `check-config`, `check-server` and `check-live`.
+  The floor is now **Node 24+** — the line the eleven suites pass on a clean Windows runner. Measured
+  in CI, not read from memory: Node 22.5 failed `qoder` and `server`, Node 22.13 failed `config`,
+  `server` and `live`, Node 24 passed everything including the rule that no suite may write inside
+  the repository. The official Node.js SQLite documentation dates the flag removal to v23.4.0 /
+  v22.13.0 and the release-candidate status to v25.7.0.
 
 ### Changed
 
-- The CI matrix tests Node 22.13 and 24 instead of 22.5 and 24.
+- The CI matrix tests Node **24** and **26** instead of 22.5 and 24.
 - `.editorconfig` pins LF, UTF-8 and two-space indent to match `.gitattributes`, so an editor on a
   Windows box with `core.autocrlf=true` stops rewriting whole files.
 

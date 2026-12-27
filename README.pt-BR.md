@@ -4,7 +4,7 @@
 
 [![checks](https://github.com/YuryLabs/escritorio-pixel/actions/workflows/verify.yml/badge.svg)](https://github.com/YuryLabs/escritorio-pixel/actions/workflows/verify.yml)
 [![licença: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![node: >=22.13](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg)](https://nodejs.org)
+[![node: >=24](https://img.shields.io/badge/node-%3E%3D24-brightgreen.svg)](https://nodejs.org)
 [![dependências: 0](https://img.shields.io/badge/dependencies-0-green.svg)](package.json)
 
 Um **estúdio em pixel art em tempo real onde seus agentes de IA ficam sentados nas mesas deles** — feito para rodar liso até num tablet de 2011.
@@ -86,7 +86,10 @@ flowchart LR
 
 ## Início rápido
 
-Requer **Node.js 22.13+**: o `node:sqlite` so esta disponivel sem flag a partir da v22.13.0 / v23.4.0 (desenvolvido no Node 26). Nenhuma dependência para instalar.
+Requer **Node.js 24+** (desenvolvido no Node 26). O leitor do Qoder usa o `node:sqlite` embutido: no
+Node 22.5 ele nem importa sem `--experimental-sqlite`, e no 22.13 ele carrega mas imprime
+`ExperimentalWarning` no stderr — e stderr silencioso é uma das asserções deste projeto. Node 24 é a
+linha em que as suítes passam. Nenhuma dependência para instalar.
 
 ```bash
 node tools/install-hooks.js   # seguro: backups datados, reversível com --remove

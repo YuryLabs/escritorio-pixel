@@ -4,7 +4,7 @@
 
 [![checks](https://github.com/YuryLabs/escritorio-pixel/actions/workflows/verify.yml/badge.svg)](https://github.com/YuryLabs/escritorio-pixel/actions/workflows/verify.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![node: >=22.13](https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg)](https://nodejs.org)
+[![node: >=24](https://img.shields.io/badge/node-%3E%3D24-brightgreen.svg)](https://nodejs.org)
 [![dependencies: 0](https://img.shields.io/badge/dependencies-0-green.svg)](package.json)
 
 A real-time **pixel-art studio where your AI coding agents sit at their desks** — and it is built to run, smoothly, on a 2011 tablet.
@@ -86,7 +86,10 @@ flowchart LR
 
 ## Quick start
 
-Requires **Node.js 22.13+**: `node:sqlite` is only reachable without a flag from v22.13.0 / v23.4.0 (developed on Node 26). No dependencies to install.
+Requires **Node.js 24+** (developed on Node 26). The Qoder reader uses the built-in `node:sqlite`:
+on Node 22.5 it is not even importable without `--experimental-sqlite`, and on 22.13 it loads but
+prints `ExperimentalWarning` to stderr — and a silent stderr is one of this project's assertions.
+Node 24 is the line the suites are green on. No dependencies to install.
 
 ```bash
 node tools/install-hooks.js   # safe: dated backups, reversible with --remove
@@ -110,7 +113,7 @@ node tools/check-all.js scene   # or run one: es5 config scene sessions room hoo
                               # antigravity qoder server live install
 ```
 
-`.github/workflows/verify.yml` runs exactly that on a Windows runner with Node 22.13 and 24, and
+`.github/workflows/verify.yml` runs exactly that on a Windows runner with Node 24 and 26, and
 fails if any suite writes inside the repository.
 
 | Suite | What it pins down |
