@@ -88,11 +88,20 @@ CASES.forEach(function (testCase) {
   assert.strictEqual(session.state, testCase.fato.state, testCase.name + ': estado reescrito');
   assert.ok(HAIRS.indexOf(session.style) !== -1, testCase.name + ': style fora da arte');
   assert.deepStrictEqual(Object.keys(session).sort(),
-    ['agent', 'doing', 'helper', 'helpers', 'id', 'label', 'slots', 'state', 'style', 'tokens', 'updatedAt'],
+    ['agent', 'doing', 'helper', 'helpers', 'id', 'label', 'side', 'slots', 'state', 'style',
+      'tokens', 'updatedAt'],
     testCase.name + ': campos da sessao');
   assert.ok(Object.keys(session.slots).length > 0, testCase.name + ': slots vazio');
   console.log('ok  ' + testCase.name + '  ->  doing "' + session.doing + '"');
 });
+
+// A janela lateral (side task): o selo so passa quando o fato diz true de verdade,
+// porque e ele que poe o prisma SIDE no tampo da mesa.
+assert.strictEqual(sessions.make(art, fact({ side: true })).side, true, 'side: true nao passou');
+assert.strictEqual(sessions.make(art, fact()).side, false, 'fato sem side nao e lateral');
+assert.strictEqual(sessions.make(art, fact({ side: 'sim' })).side, false, 'side texto virou true');
+assert.strictEqual(sessions.make(art, fact({ side: 1 })).side, false, 'side 1 virou true');
+console.log('ok  o selo de side task passa so com true de verdade');
 
 // Os estados que contam como trabalho (a pilha de tokens soma neles) — o objeto
 // inteiro, para um valor errado tambem falhar. Fix 1 da revisao: a tabela e

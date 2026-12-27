@@ -88,7 +88,7 @@ function convo(home, surface, titleText) {
 assert.deepStrictEqual(Object.keys(ag).sort(), ['Antigravity', 'LIVE_MS', 'parse']);
 assert.strictEqual(typeof Antigravity, 'function');
 assert.strictEqual(LIVE_MS, 20000, 'LIVE_MS e a janela de 20 s do plano');
-['note', 'title', 'activity', 'exists', 'recent'].forEach(function (name) {
+['note', 'title', 'activity', 'exists', 'recent', 'isSide'].forEach(function (name) {
   assert.strictEqual(typeof Antigravity.prototype[name], 'function', 'metodo ' + name);
 });
 // O Watcher do Clawd saiu, e nada aqui pode ligar um relogio proprio: quem chama
@@ -97,7 +97,7 @@ assert.strictEqual(ag.Watcher, undefined, 'o Watcher do Clawd ainda esta exporta
 ['start', 'stop', 'scan', 'forget'].forEach(function (name) {
   assert.strictEqual(Antigravity.prototype[name], undefined, name + ' nao faz parte da interface');
 });
-ok('o modulo exporta { Antigravity, parse, LIVE_MS } com os cinco metodos e nenhum timer');
+ok('o modulo exporta { Antigravity, parse, LIVE_MS } com os seis metodos e nenhum timer');
 
 // ------------------------------------------------- caso 4: id que nao e uuid
 
@@ -447,7 +447,8 @@ ok('o modulo exporta { Antigravity, parse, LIVE_MS } com os cinco metodos e nenh
   var list = reader.recent(cutoff);
   var ids = list.map(function (row) { return row.id; });
   assert.deepStrictEqual(ids, [fresh.id, other.id], 'caso 6: recent devolveu ' + JSON.stringify(ids));
-  assert.deepStrictEqual(Object.keys(list[0]).sort(), ['folder', 'id', 'label', 'updatedAt']);
+  assert.deepStrictEqual(Object.keys(list[0]).sort(), ['folder', 'id', 'label', 'side', 'updatedAt']);
+  assert.strictEqual(list[0].side, false, 'caso 6: conversa comum nao e janela lateral');
   assert.strictEqual(list[0].label, 'Voltar agora', 'caso 6: label e o titulo da anotacao');
   assert.strictEqual(list[0].updatedAt, stamp(freshNew), 'caso 6: updatedAt e a data do arquivo mais novo');
   assert.strictEqual(list[1].updatedAt, stamp(otherFile), 'caso 6: updatedAt da outra superficie');
@@ -488,6 +489,151 @@ ok('o modulo exporta { Antigravity, parse, LIVE_MS } com os cinco metodos e nenh
   assert.strictEqual(list.length, 40, 'recent achou ' + list.length + ' de 40 conversas');
   assert.ok(ms < 1000, 'recent levou ' + ms + ' ms em 40 conversas de mentira');
   ok('recent varre 40 conversas com titulo em ' + ms + ' ms (sem timer nenhum no modulo)');
+})();
+
+// ------------------------------- pergunta paralela (a janela lateral do app)
+//
+// A 'Pergunta paralela' do Antigravity e uma conversa de verdade (tem a pasta em
+// brain/<uuid>/.system_generated, com a atividade dela) mas NAO tem arquivo de
+// anotacao: quem guarda o nome dela e a lista no pbtxt do chat dono. Sem essa
+// lista a conversa ficava invisivel no escritorio — era o "nao apareceu side
+// task" do app. O prisma de SIDE depende do mesmo sinal.
+
+(function () {
+  var home = mkHome();
+  var owner = convo(home, 'antigravity', 'Configurar google cloud');
+  // filha com nome na lista do pai
+  var kid = convo(home, 'antigravity', undefined);
+  // filha com acento no nome (UTF-8 cru no pbtxt, sem escape)
+  var accented = convo(home, 'antigravity', undefined);
+  // filha citada so no cascade_ids: sem nome, entao nao vira mesa no arranque
+  var nameless = convo(home, 'antigravity', undefined);
+  // conversa comum, sem nada de lateral
+  var plain = convo(home, 'antigravity', 'Chat Normal');
+  [owner, kid, accented, nameless, plain].forEach(function (c) {
+    write(path.join(c.sys, 'logs', 'transcript.jsonl'), 'x');
+  });
+  // O prompt colado na janela pode passar dos 3000 bytes que a regra de subagente
+  // usa: a filha tem de continuar mesa, nao virar agente em segundo plano.
+  var longTr = path.join(kid.sys, 'logs', 'transcript.jsonl');
+  write(longTr, JSON.stringify({ type: 'USER_INPUT', content: new Array(3200).join('x') }) + '\n');
+  // Formato medido no pbtxt de verdade (2026-12-26): uma linha so, campos separados
+  // por dois espacos, titulo em UTF-8 sem escape.
+  write(owner.notes, 'title:"Configurar google cloud"  last_user_view_time:{seconds:1}' +
+    '  side_question_cascade_ids:"' + kid.uuid + '"' +
+    '  side_question_cascade_ids:"' + nameless.uuid + '"' +
+    '  side_question_cascade_ids:"' + kid.uuid + '"' +  // repetido: nao duplica
+    '  side_question_titles:{key:"' + kid.uuid + '"  value:"Test Quote Placeholder"}' +
+    '  side_question_titles:{key:"' + accented.uuid + '"  value:"Explicação Do Cron Job"}\n');
+
+  var reader = new Antigravity({ home: home });
+  assert.strictEqual(reader.isSide(kid.id), true, 'lateral: o filho listado pelo pai e janela lateral');
+  assert.strictEqual(reader.isSide(owner.id), false, 'lateral: o dono da janela nao e lateral');
+  assert.strictEqual(reader.isSide(plain.id), false, 'lateral: chat comum nao e lateral');
+  assert.strictEqual(reader.isSide('antigravity:' + newUuid()), false, 'lateral: conversa desconhecida -> false');
+  assert.strictEqual(reader.isSide('qoder:' + kid.uuid), false, 'lateral: id de outro agente -> false');
+  // o nome vem da lista do pai, mesmo sem a sala ter apresentado o filho
+  assert.strictEqual(reader.title(kid.id), 'Test Quote Placeholder', 'lateral: o nome vem do pai');
+  assert.strictEqual(reader.title(accented.id), 'Explicação Do Cron Job', 'lateral: o acento cru passa');
+  assert.strictEqual(reader.isSubagent(kid.id), false,
+    'lateral: a janela listada pelo pai nao pode virar subagente (a sala tiraria a mesa)');
+  assert.strictEqual(reader.isSubagent(plain.id), false, 'lateral: o chat comum segue normal');
+
+  var rows = reader.recent(Date.now() - 60000);
+  var byId = {};
+  rows.forEach(function (row) { byId[row.id] = row; });
+  assert.ok(byId[kid.id], 'lateral: a pergunta paralela sumiu do recent');
+  assert.strictEqual(byId[kid.id].side, true, 'lateral: recent nao marcou a filha como lateral');
+  assert.strictEqual(byId[kid.id].label, 'Test Quote Placeholder', 'lateral: recent usou o nome do pai');
+  assert.strictEqual(byId[accented.id].label, 'Explicação Do Cron Job', 'lateral: recent leu o acento');
+  assert.strictEqual(byId[owner.id].side, false, 'lateral: o dono sai do recent sem o selo');
+  assert.strictEqual(byId[plain.id].side, false, 'lateral: chat comum sem selo');
+  assert.strictEqual(byId[nameless.id], undefined,
+    'lateral: filha sem nome nao ocupa mesa no arranque (o aviso dela poe o prisma depois)');
+  assert.strictEqual(reader.isSide(nameless.id), true,
+    'lateral: o cascade_ids sozinho ja e janela lateral, com ou sem nome');
+
+  // o pai renomeou a janela: o nome acompanha. A varredura e por data do arquivo e
+  // tem teto de SIDE_SCAN_MS, entao o teste anda o relogio dela e bate na porta que
+  // a sala bate todo tick (isSubagent refresca a lista antes de title).
+  write(owner.notes, 'title:"Configurar google cloud"  ' +
+    'side_question_titles:{key:"' + kid.uuid + '"  value:"Renomeada por fora"}\n');
+  setWhen(owner.notes, new Date(Date.now() + 2000));
+  reader.sideScanAt = 0;
+  assert.strictEqual(reader.isSubagent(kid.id), false, 'lateral: a filha renomeada segue sendo mesa');
+  assert.strictEqual(reader.title(kid.id), 'Renomeada por fora', 'lateral: o nome novo do pai chegou ao filho');
+
+  // o teto por pai: 30 filhas na lista, 24 lembradas
+  var bigHome = mkHome();
+  var many = new Antigravity({ home: bigHome });
+  var big = convo(bigHome, 'antigravity', 'Pai muitas janelas');
+  var head = 'title:"Pai muitas janelas"';
+  for (var i = 0; i < 30; i++) head += '  side_question_cascade_ids:"' + newUuid() + '"';
+  write(big.notes, head + '\n');
+  many.scanSide(Date.now());
+  assert.strictEqual(Object.keys(many.sideKids).length, 24, 'lateral: SIDE_MAX corta em 24 por pai');
+  ok('pergunta paralela: o nome e o selo vem da lista do chat dono, com teto e renomeando junto');
+})();
+
+// ------------------------- newSides: a janela aberta durante o uso do servidor
+//
+// `recent` so roda no arranque. A pergunta paralela que nasce com o servidor no
+// ar precisa de uma batida propria, senao a mesa so aparece quando o PC reinicia
+// — e e justamente o caso do "nao apareceu side task".
+
+(function () {
+  var home = mkHome();
+  var owner = convo(home, 'antigravity', 'Chat dono');
+  var kid = convo(home, 'antigravity', undefined);
+  var nameless = convo(home, 'antigravity', undefined);
+  var stale = convo(home, 'antigravity', undefined);
+  var gone = convo(home, 'antigravity', undefined);
+  write(path.join(kid.sys, 'logs', 'transcript.jsonl'), 'x');
+  write(path.join(nameless.sys, 'logs', 'transcript.jsonl'), 'x');
+  write(path.join(gone.sys, 'logs', 'transcript.jsonl'), 'x');
+  // janela de ontem: o corte de idade tem de barrar antes de anunciar
+  var staleFile = path.join(stale.sys, 'logs', 'transcript.jsonl');
+  write(staleFile, 'x');
+  age(staleFile, 3 * 60 * 60 * 1000);
+  fs.rmSync(gone.brain, { recursive: true, force: true });
+  write(owner.notes, 'title:"Chat dono"  side_question_cascade_ids:"' + kid.uuid + '"' +
+    '  side_question_cascade_ids:"' + nameless.uuid + '"' +
+    '  side_question_cascade_ids:"' + stale.uuid + '"' +
+    '  side_question_cascade_ids:"' + gone.uuid + '"' +
+    '  side_question_titles:{key:"' + kid.uuid + '"  value:"Janela nova"}\n');
+
+  var reader = new Antigravity({ home: home });
+  var cutoff = Date.now() - 30 * 60 * 1000;
+  var rows = reader.newSides(cutoff);
+  assert.deepStrictEqual(rows.map(function (row) { return row.id; }), [kid.id],
+    'newSides: anunciou ' + JSON.stringify(rows.map(function (row) { return row.id; })));
+  assert.strictEqual(rows[0].label, 'Janela nova', 'newSides: o nome vem da lista do pai');
+  assert.strictEqual(rows[0].side, true, 'newSides: sem o selo nao ha prisma de SIDE');
+  assert.strictEqual(rows[0].updatedAt, stamp(path.join(kid.sys, 'logs', 'transcript.jsonl')),
+    'newSides: updatedAt e a data do disco, nunca Date.now()');
+  assert.deepStrictEqual(reader.newSides(cutoff), [], 'newSides: duas batidas no mesmo teto anunciam de novo');
+
+  // passada nova: nada de repetir o que a sala ja tem
+  reader.sideFindAt = 0;
+  assert.deepStrictEqual(reader.newSides(cutoff), [], 'newSides: a filha anunciada voltou na batida');
+
+  // o pai deu nome para a sem-nome agora: ela entra na proxima batida
+  reader.sideFindAt = 0;
+  reader.sideScanAt = 0;
+  write(owner.notes, 'title:"Chat dono"  side_question_cascade_ids:"' + kid.uuid + '"' +
+    '  side_question_cascade_ids:"' + nameless.uuid + '"' +
+    '  side_question_titles:{key:"' + kid.uuid + '"  value:"Janela nova"}' +
+    '  side_question_titles:{key:"' + nameless.uuid + '"  value:"Ganhou nome"}\n');
+  setWhen(owner.notes, new Date(Date.now() + 2000));
+  assert.deepStrictEqual(reader.newSides(cutoff).map(function (row) { return row.label; }),
+    ['Ganhou nome'], 'newSides: a janela que ganhou nome entra, e so uma vez');
+
+  // janela velha (fora do corte) e conversa apagada ficam de fora para sempre
+  reader.sideFindAt = 0;
+  reader.sideScanAt = 0;
+  assert.strictEqual(reader.newSides(Date.now() - 60000).length, 0,
+    'newSides: corte de 1 min nao reanuncia ninguem');
+  ok('newSides: a janela nova entra uma vez, com nome do pai, corte de idade e pasta sumida de fora');
 })();
 
 // ------------------------------------------------- last_user_view_time (viewedAt)

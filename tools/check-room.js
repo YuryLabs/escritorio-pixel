@@ -25,7 +25,8 @@ var T0 = 1798000000000;
 // conferido uma vez, no formato).
 function view(session) {
   assert.deepStrictEqual(Object.keys(session).sort(),
-    ['agent', 'doing', 'helper', 'helpers', 'id', 'label', 'slots', 'state', 'style', 'tokens', 'updatedAt'],
+    ['agent', 'doing', 'helper', 'helpers', 'id', 'label', 'side', 'slots', 'state', 'style',
+      'tokens', 'updatedAt'],
     'campos da sessao');
   assert.ok(HAIRS.indexOf(session.style) !== -1, 'style fora da arte');
   assert.ok(Object.keys(session.slots).length > 0, 'slots vazio');
@@ -303,6 +304,38 @@ ok('o modulo exporta { Room, DESKS_MAX } com os seis metodos da interface');
 })();
 
 (function () {
+  // Defeito medido 2026-12-19 (chat 05e3df7c): a chamada do Agent em segundo plano
+  // demorou 11,6 s para confirmar; a regra de duracao (>= 1500 ms) tratou o fim
+  // como "primeiro plano" e levou o subagente da mesa enquanto ele ainda rodava.
+  var room = new Room({ art: art });
+  var id = 'qoder:helpersbg';
+  function send(event, state, extra, at) {
+    return room.event(Object.assign({ agent: 'qoder', id: id, state: state, event: event,
+      cwd: 'C:\\p\\a' }, extra), at);
+  }
+  send('PreToolUse', 'working', { helper: 'sub', call: 'a', bg: 1 }, T0);
+  var late = send('PostToolUse', 'working', { helper: 'sub', call: 'a', bg: 1 }, T0 + 11600);
+  assert.deepStrictEqual(late.helpers, ['sub'], 'bg: confirmacao tardia nao pode tirar o helper');
+
+  // Fim com bg mas comeco sem sinal (hook mais velho que o servidor): o fim vale.
+  var room2 = new Room({ art: art });
+  room2.event({ agent: 'qoder', id: 'qoder:helpersbg2', state: 'working', event: 'PreToolUse',
+    cwd: 'C:\\p\\a', helper: 'sub', call: 'a' }, T0);
+  var e2 = room2.event({ agent: 'qoder', id: 'qoder:helpersbg2', state: 'working',
+    event: 'PostToolUse', cwd: 'C:\\p\\a', helper: 'sub', call: 'a', bg: 1 }, T0 + 11600);
+  assert.deepStrictEqual(e2.helpers, ['sub'], 'bg no fim: vale mesmo sem sinal no comeco');
+
+  // Sem bg a regra antiga continua: o que durou era primeiro plano e sai.
+  var room3 = new Room({ art: art });
+  room3.event({ agent: 'qoder', id: 'qoder:helpersbg3', state: 'working', event: 'PreToolUse',
+    cwd: 'C:\\p\\a', helper: 'sub', call: 'a' }, T0);
+  var e3 = room3.event({ agent: 'qoder', id: 'qoder:helpersbg3', state: 'working',
+    event: 'PostToolUse', cwd: 'C:\\p\\a', helper: 'sub', call: 'a' }, T0 + 11600);
+  assert.deepStrictEqual(e3.helpers, [], 'sem bg: o que durou continua saindo');
+  ok('helpers bg: dispatch de segundo plano tarda e fica na mesa');
+})();
+
+(function () {
   var room = new Room({ art: art });
   var id = 'qoder:helpers02';
   function send(event, state, extra, at) {
@@ -365,7 +398,7 @@ ok('o modulo exporta { Room, DESKS_MAX } com os seis metodos da interface');
   // Caso 12: dump -> load numa sala nova = mesmas mesas, mesmas pilhas, paradas.
   var dump = room.dump();
   assert.deepStrictEqual(dump, [{ id: 'qoder:z', agent: 'qoder', label: 'Ontem',
-    folder: 'p', tokens: 38, updatedAt: now }], 'caso 12: conteudo do dump');
+    folder: 'p', tokens: 38, updatedAt: now, side: false }], 'caso 12: conteudo do dump');
   var roomB = new Room({ art: art, qoder: qoder });
   roomB.load(dump);
   assert.deepStrictEqual(roomB.dump(), dump, 'caso 12: load(dump()) mudou a sala');
@@ -496,7 +529,7 @@ ok('o modulo exporta { Room, DESKS_MAX } com os seis metodos da interface');
   assert.strictEqual(after[0].tokens, 1, 'fix 1: estado fora da lista mexeu na pilha');
   assert.strictEqual(after[0].updatedAt, T0, 'fix 1: estado fora da lista moveu a mesa');
   assert.deepStrictEqual(room.dump(), [{ id: 'qoder:viva0001', agent: 'qoder',
-    label: 'Viva', folder: 'viva', tokens: 1, updatedAt: T0 }], 'fix 1: dump poluido');
+    label: 'Viva', folder: 'viva', tokens: 1, updatedAt: T0, side: false }], 'fix 1: dump poluido');
   assert.deepStrictEqual(room.tick(T0 + 2000), { changed: [], gone: [] },
     'fix 1: tick depois dos estados ruins mexeu na sala');
   ok('fix 1: toString/vazio/voando e so os 11 estados da pagina viram mesa');
@@ -968,6 +1001,60 @@ ok('o modulo exporta { Room, DESKS_MAX } com os seis metodos da interface');
     'tick deve remover mesa fantasma quando isSubagent virar true');
   assert.strictEqual(room.sessions().length, 0, 'mesa fantasma deve sair da sala');
   ok('isSubagent: impede criacao no event e remove mesa fantasma no tick');
+})();
+
+// ------------------------------------------- side task: o selo do leitor chega
+// ------------------------------------------- na mesa, no dump e na reabertura
+(function () {
+  var side = false;
+  var qoder = {
+    title: function () { return 'Janela lateral'; },
+    exists: function () { return true; },
+    isSide: function () { return side; }
+  };
+  var room = new Room({ art: art, qoder: qoder });
+  var body = { agent: 'qoder', id: 'qoder:side1', state: 'working',
+    event: 'PreToolUse', cwd: 'C:\\p\\lateral' };
+
+  var first = room.event(body, T0);
+  assert.strictEqual(first.side, false, 'side: mesa nascida antes da consulta nao e lateral');
+
+  // O banco confirma depois (a consulta do servidor roda no tick do servidor).
+  side = true;
+  var up = room.tick(T0 + 1000);
+  assert.strictEqual(up.changed.length, 1, 'side: confirmar a janela tem de reenviar a mesa');
+  assert.strictEqual(up.changed[0].side, true, 'side: a sessao nao trouxe o selo');
+  assert.strictEqual(room.sessions()[0].side, true, 'side: a mesa na sala sem o selo');
+
+  // Pegadico: a consulta que volta a dizer false (banco trocado, leitura suspeita)
+  // nao pode tirar o prisma da mesa no meio do expediente.
+  side = false;
+  var quiet = room.tick(T0 + 2000);
+  assert.deepStrictEqual(quiet, { changed: [], gone: [] }, 'side: tick que nao muda nada reenviou');
+  assert.strictEqual(room.sessions()[0].side, true, 'side: o selo se perdeu');
+
+  // O dump leva o selo e o seed devolve a mesa lateral sem leitor nenhum.
+  var row = room.dump()[0];
+  assert.strictEqual(row.side, true, 'side: dump sem o selo');
+  var cold = new Room({ art: art });
+  var seeded = cold.seed(row);
+  assert.strictEqual(seeded.side, true, 'side: seed nao reabriu a mesa como lateral');
+
+  // Leitor sem o metodo (parcial, como o do Antigravity de antes) nao lanca e nao
+  // marca nada: a mesa entra sem prisma.
+  var plain = new Room({ art: art, qoder: { title: function () { return 'x'; },
+    exists: function () { return true; } } });
+  assert.strictEqual(plain.event({ agent: 'qoder', id: 'qoder:side2', state: 'working',
+    event: 'PreToolUse', cwd: 'C:\\p\\y' }, T0).side, false,
+    'side: leitor sem isSide marcou a mesa como lateral');
+
+  // O aviso de uma mesa que o banco ja conhece como lateral ja nasce com o prisma.
+  var fast = new Room({ art: art, qoder: { title: function () { return 'y'; },
+    exists: function () { return true; }, isSide: function () { return true; } } });
+  assert.strictEqual(fast.event({ agent: 'qoder', id: 'qoder:side3', state: 'working',
+    event: 'PreToolUse', cwd: 'C:\\p\\z' }, T0).side, true,
+    'side: aviso de janela conhecida nao nasceu com o prisma');
+  ok('side task: o selo chega do leitor, e pegadico, sobrevive ao dump e nao quebra leitor parcial');
 })();
 
 console.log('\nok: a sala vira as mesas a partir dos avisos e do disco.');

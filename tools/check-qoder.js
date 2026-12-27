@@ -354,7 +354,8 @@ ok('o modulo exporta { Qoder, REFRESH_MS } com os cinco metodos e nenhum timer')
   var list = reader.recent(now - 30 * 60 * 1000);
   assert.deepStrictEqual(list.map(function (r) { return r.id; }), ['qoder:' + a, 'qoder:' + b],
     'caso 6: recent devolveu ' + JSON.stringify(list.map(function (r) { return r.id; })));
-  assert.deepStrictEqual(Object.keys(list[0]).sort(), ['folder', 'id', 'label', 'updatedAt']);
+  assert.deepStrictEqual(Object.keys(list[0]).sort(), ['folder', 'id', 'label', 'side', 'updatedAt']);
+  assert.strictEqual(list[0].side, false, 'caso 6: sem a coluna de lado, nada e side');
   assert.strictEqual(list[0].label, 'Volta agora', 'caso 6: label e o titulo do banco');
   assert.strictEqual(list[0].folder, 'Pasta A', 'caso 6: folder e o ultimo trecho do cwd');
   assert.strictEqual(list[0].updatedAt, now - 60000, 'caso 6: updatedAt e o updated_at cru');
@@ -716,7 +717,98 @@ ok('o modulo exporta { Qoder, REFRESH_MS } com os cinco metodos e nenhum timer')
   ok('recent/refresh com 60 conversas de mentira ficam folgados dentro do teto (<1 s)');
 })();
 
-// ------------------------------------------------------------------ limpeza
+// ------- caso 12: side task (janela lateral) marcada e removida no fechamento
+//
+// O Qoder guarda a janela lateral na mesma tabela, com `session_kind = 'sideChat'`
+// e as colunas `side_chat_*` (medido no banco vivo em 2026-12-26: a janela fechada
+// desta conversa tem side_chat_closed_at = deleted_at e archived = 1). A sala
+// precisa de duas coisas: saber que a mesa e lateral (o prisma no tampo) e tirar a
+// mesa quando a janela fecha, mesmo que um build futuro feche sem apagar a linha.
+(function () {
+  var file = path.join(mkDir(), 'side.sqlite');
+  var db = new DatabaseSync(file);
+  db.exec('create table chat_sessions (' +
+    'session_id text primary key, title text, cwd text,' +
+    'archived integer default 0, deleted_at integer, updated_at integer,' +
+    "session_kind text default 'standard', side_chat_lifecycle_state text," +
+    'side_chat_closed_at integer)');
+  db.exec('create table local_inbox_items (' +
+    'session_id text, source_session_id text, event_type text,' +
+    ' occurred_at integer, handled_at integer)');
+  db.close();
+  function putSide(row) {
+    var w = new DatabaseSync(file);
+    try {
+      w.prepare('insert into chat_sessions (session_id, title, cwd, archived, deleted_at,' +
+        ' updated_at, session_kind, side_chat_lifecycle_state, side_chat_closed_at)' +
+        ' values (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(row.sid, row.title || null,
+        row.cwd === undefined ? 'C:\\ws\\s' : row.cwd, row.archived || 0,
+        row.deletedAt === undefined ? null : row.deletedAt, row.updatedAt,
+        row.kind || 'standard', row.lifecycle === undefined ? 'active' : row.lifecycle,
+        row.closedAt === undefined ? null : row.closedAt);
+    } finally {
+      w.close();
+    }
+  }
+
+  var now = Date.now();
+  var std = newSid();
+  var open = newSid();
+  var byClose = newSid();   // fechada sem apagar a linha: so o closed_at
+  var byState = newSid();   // fechada sem closed_at: so o lifecycle_state
+  var blank = newSid();     // sideChat sem nenhum dos dois (build que nao preenche)
+  putSide({ sid: std, title: 'Normal', updatedAt: now - 1000 });
+  putSide({ sid: open, title: 'Lateral', kind: 'sideChat', updatedAt: now - 2000 });
+  putSide({ sid: byClose, title: 'Fechou', kind: 'sideChat', closedAt: now - 500,
+    updatedAt: now - 3000 });
+  putSide({ sid: byState, title: 'Fechada por estado', kind: 'sideChat', lifecycle: 'closed',
+    updatedAt: now - 4000 });
+  putSide({ sid: blank, title: 'Sem selo', kind: 'sideChat', lifecycle: null,
+    updatedAt: now - 5000 });
+
+  var reader = mkReader({ dbFile: file, home: mkDir() });
+  var list = reader.recent(now - 30 * 60 * 1000);
+  assert.deepStrictEqual(list.map(function (r) { return r.id; }),
+    ['qoder:' + std, 'qoder:' + open, 'qoder:' + blank],
+    'caso 12: recent -> ' + JSON.stringify(list.map(function (r) { return r.id; })));
+  assert.deepStrictEqual(list.map(function (r) { return r.side; }), [false, true, true],
+    'caso 12: recent marca a janela lateral');
+  ok('caso 12: recent traz o side e deixa de fora a janela lateral ja fechada');
+
+  reader.refresh(now);
+  assert.strictEqual(reader.isSide('qoder:' + open), true, 'caso 12: isSide da janela aberta');
+  assert.strictEqual(reader.isSide('qoder:' + std), false, 'caso 12: isSide de chat normal');
+  assert.strictEqual(reader.isSide('qoder:' + blank), true,
+    'caso 12: sideChat sem selo de fechamento continua vivo (NULL nunca e "fechada")');
+  assert.strictEqual(reader.isSide('qoder:' + newSid()), false, 'caso 12: id desconhecido -> false');
+  assert.strictEqual(reader.isSide('antigravity:' + open), false, 'caso 12: id de outra agente -> false');
+  // A mesa que o aviso criou tem a graca de uma consulta (o banco pode estar atrasado
+  // para o hook); o veredito de "fechou" vem na consulta boa seguinte.
+  assert.strictEqual(reader.exists('qoder:' + byClose), true, 'caso 12: graca de uma consulta');
+  assert.strictEqual(reader.exists('qoder:' + byState), true, 'caso 12: graca de uma consulta');
+  reader.refresh(now + 20000);
+  assert.strictEqual(reader.exists('qoder:' + byClose), false,
+    'caso 12: a janela fechada sem apagar a linha sai da sala');
+  assert.strictEqual(reader.exists('qoder:' + byState), false,
+    'caso 12: o lifecycle_state fechado tambem tira a mesa');
+  assert.strictEqual(reader.exists('qoder:' + open), true, 'caso 12: a janela aberta fica');
+  ok('caso 12: isSide e lookup de Map, e fechar a janela lateral tira a mesa da sala');
+
+  // O banco de build velho (caso 6, sem nenhuma das colunas) nao pode quebrar: a
+  // consulta continua a de antes e nada vira side.
+  var plain = makeDb();
+  var old = newSid();
+  put(plain, { sid: old, title: 'Velho', cwd: 'C:\\ws\\v', updatedAt: now - 1000 });
+  var oldReader = mkReader({ dbFile: plain, home: mkDir() });
+  oldReader.refresh(now);
+  assert.strictEqual(oldReader.title('qoder:' + old), 'Velho',
+    'caso 12: schema sem as colunas nao derruba a consulta');
+  assert.strictEqual(oldReader.isSide('qoder:' + old), false, 'caso 12: sem coluna, nada e side');
+  assert.deepStrictEqual(oldReader.recent(now - 3600000).map(function (r) { return r.side; }),
+    [false], 'caso 12: recent sem coluna -> side false');
+  ok('caso 12: banco sem as colunas de side chat segue lendo como antes');
+})();
+
 
 readers.forEach(function (reader) {
   reader.close();

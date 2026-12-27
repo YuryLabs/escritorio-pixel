@@ -44,6 +44,9 @@ const CONFIG_FILE = process.env.ESCRITORIO_CONFIG
 
 const DEMO_MS = 4000;             // a fonte de teste troca de estado a cada 4 s
 const TICK_MS = 2000;             // relogio da sala: segundo plano, nomes, mesas mortas
+// Janela lateral do Antigravity que o app nao anunciou: a batida so pega o que
+// escreveu nos ultimos 2 min (o usuario esta abrindo a janela agora).
+const SIDE_LOOKBACK_MS = 120000;
 const BODY_MAX = 8192;            // mesmo teto do script do hook (hooks/escritorio-hook.js)
 const STATE_MAX = 18;             // teto do arquivo de estado: as 18 mesas da sala (6 x 3)
 const BOOT_ID = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
@@ -173,28 +176,34 @@ function readState() {
 
 // As conversas mexidas depois de `cutoff` viram mesas paradas. O `agent` quem poe
 // e o servidor (cada leitor so conhece as proprias conversas) e o nome e o titulo
-// que o leitor achou; sem titulo, a sala usa a pasta da conversa.
-function seedFacts(agent, reader, cutoff) {
+// que o leitor achou; sem titulo, a sala usa a pasta da conversa. `method` e a
+// porta do leitor usada na batida ('recent' no arranque, 'newSides' no tick).
+// -> [session] das mesas que ENTRARAM (o resto ja estava na sala).
+function seedFacts(agent, reader, cutoff, method) {
   let facts;
   try {
-    facts = reader.recent(cutoff);
+    facts = reader[method || 'recent'](cutoff);
   } catch (error) {
     note('leitor ' + agent + ' falhou no arranque: ' + errorMessage(error));
-    return 0;
+    return [];
   }
-  if (!Array.isArray(facts)) return 0;
+  if (!Array.isArray(facts) || !facts.length) return [];
   // So conta as mesas que nao estavam na sala: o id que o estado ja trouxe devolve
   // a sessao de antes (a pilha continua a mesma), e isso nao e mesa nova.
-  const before = room.sessions().length;
+  const before = {};
+  for (const session of room.sessions()) before[session.id] = 1;
+  const added = [];
   for (const fact of facts) {
     try {
-      room.seed({ agent: agent, id: fact ? fact.id : null, label: fact && fact.label,
-        folder: fact && fact.folder, tokens: 0, updatedAt: fact && fact.updatedAt });
+      const session = room.seed({ agent: agent, id: fact ? fact.id : null, label: fact && fact.label,
+        folder: fact && fact.folder, tokens: 0, updatedAt: fact && fact.updatedAt,
+        side: !!(fact && fact.side) });
+      if (session && !before[session.id]) added.push(session);
     } catch (error) {
       // Uma mesa que nao entrou nao estraga as outras.
     }
   }
-  return room.sessions().length - before;
+  return added;
 }
 
 function seedRoom() {
@@ -213,8 +222,8 @@ function seedRoom() {
   });
   room.load(saved);
   const fromFile = room.sessions().length;
-  const fromQoder = seedFacts('qoder', qoder, cutoff);
-  const fromAg = seedFacts('antigravity', antigravity, cutoff);
+  const fromQoder = seedFacts('qoder', qoder, cutoff).length;
+  const fromAg = seedFacts('antigravity', antigravity, cutoff).length;
   const ms = Date.now() - started;
   console.log('Sala: ' + room.sessions().length + ' mesas (estado ' + fromFile +
     ', disco ' + (fromQoder + fromAg) + ') em ' + ms + ' ms');
@@ -294,6 +303,22 @@ function tick() {
   } catch (error) {
     note('qoder.refresh: ' + errorMessage(error));
   }
+  // A janela lateral do Antigravity (a 'Pergunta paralela') e uma conversa de
+  // verdade que o app nao anuncia: sem esta batida a mesa so apareceria quando o
+  // usuario reinicia o PC. O corte e curto de proposito — so o que escreveu ha
+  // pouco — para a batida nao reabrir janela que ele ja fechou, e para funcionar
+  // mesmo com o arranque desligado (restoreMin 0). O leitor tem teto proprio
+  // (SIDE_DISCOVER_MS), entao na maior parte dos ticks isto e uma comparacao de
+  // relogio. As mesas que entram vao pelo mesmo caminho das que mudaram.
+  try {
+    const seeded = seedFacts('antigravity', antigravity, now - SIDE_LOOKBACK_MS, 'newSides');
+    for (const session of seeded) broadcast({ type: 'session', session: session });
+    // Mesa nova tem de ir para o arquivo: senao o proximo arranque reabre ela
+    // zerada (a pilha e as datas ficam no disco).
+    if (seeded.length) stateDirty = true;
+  } catch (error) {
+    note('antigravity.newSides: ' + errorMessage(error));
+  }
   let out;
   try {
     out = room.tick(now);
@@ -305,7 +330,8 @@ function tick() {
   for (const id of out.gone) broadcast({ type: 'gone', id: id });
   if (out.changed.length || out.gone.length) stateDirty = true;
   const winMs = restoreWindowMs();
-  if (stateDirty || (winMs > 0 && oldestSavedAt > 0 && now - oldestSavedAt > winMs)) {
+  if (winMs > 0 && oldestSavedAt > 0 && now - oldestSavedAt > winMs) stateDirty = true;
+  if (stateDirty) {
     try {
       saveState(now);
     } catch (error) {

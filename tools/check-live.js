@@ -27,6 +27,10 @@ var HOOK = path.join(ROOT, 'hooks', 'escritorio-hook.js');
 
 var GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 var AG_UUID = 'b7e2c3d4-5111-4222-8333-445566778899';
+// O chat dono de uma pergunta paralela e a janela dele, criados depois que o
+// servidor sobe (o caso do 'nao apareceu side task').
+var AG_OWNER = 'a1b2c3d4-0000-4000-8000-000000000071';
+var AG_SIDE = 'a1b2c3d4-0000-4000-8000-000000000072';
 var Q_SID = 'live-qoder-1';
 
 var dirs = [];
@@ -584,6 +588,43 @@ async function main() {
   assert.strictEqual(keep.close, null, 'continuacao: a conexao dentro do teto foi fechada');
   assert.strictEqual(keep.ended, false, 'continuacao: o socket dentro do teto foi encerrado');
   ok('continuacao: 64000 em pedacos + um quadro de 65000 -> conexao viva recebendo a sala');
+
+  // -------------------- a pergunta paralela que abriu durante o uso
+  // O chat dono ja tinha a pasta e a anotacao; a janela lateral ('Pergunta
+  // paralela' do Antigravity) e criada DEPOIS que o servidor subiu, sem aviso
+  // nenhum e sem anotacao propria — o nome dela mora na lista do pai. A batida do
+  // tick (newSides) tem de por a mesa na sala com o prisma de SIDE, e a pagina
+  // precisa receber o selo: sem ele o escritorio mostra um chat comum.
+  var ownerDir = path.join(home, '.gemini', 'antigravity', 'brain', AG_OWNER);
+  var sideDir = path.join(home, '.gemini', 'antigravity', 'brain', AG_SIDE);
+  writeFile(path.join(ownerDir, '.system_generated', 'logs', 'transcript.jsonl'), '{}\n');
+  var sideLog = writeFile(path.join(sideDir, '.system_generated', 'logs', 'transcript.jsonl'), '{}\n');
+  // 40 s: o corte da batida (2 min) pega, e a janela de 20 s do trabalho nao — a
+  // mesa entra parada, como entra uma janela que o usuario so abriu pra pensar.
+  var sidePast = new Date(Date.now() - 40000);
+  fs.utimesSync(sideLog, sidePast, sidePast);
+  writeFile(path.join(home, '.gemini', 'antigravity', 'annotations', AG_OWNER + '.pbtxt'),
+    'title:"Chat dono da janela"  side_question_cascade_ids:"' + AG_SIDE + '"' +
+    '  side_question_titles:{key:"' + AG_SIDE + '"  value:"Pergunta de lado"}\n');
+  var sideMsg = await waitFor(client, function (m) {
+    return m.type === 'session' && m.session && m.session.id === 'antigravity:' + AG_SIDE;
+  }, 16000);
+  assert.ok(sideMsg, 'pergunta paralela: a janela nova nunca chegou pelo WebSocket');
+  assert.strictEqual(sideMsg.session.side, true,
+    'pergunta paralela: a pagina recebeu a mesa sem o selo de janela lateral');
+  assert.strictEqual(sideMsg.session.label, 'Pergunta de lado',
+    'pergunta paralela: o nome nao veio da lista do chat dono');
+  assert.strictEqual(sideMsg.session.agent, 'antigravity', 'pergunta paralela: a plaquinha do agente');
+  assert.strictEqual(sideMsg.session.state, 'idle', 'pergunta paralela: a mesa entrou trabalhando');
+  var sideSnap = await waitFor(client, function (m) {
+    return m.type === 'snapshot' && m.sessions.some(function (s) { return s.id === 'antigravity:' + AG_SIDE; });
+  }, 100);
+  if (sideSnap) {
+    assert.strictEqual(sideSnap.sessions.filter(function (s) {
+      return s.id === 'antigravity:' + AG_SIDE; })[0].side, true,
+      'pergunta paralela: o selo se perdeu no snapshot');
+  }
+  ok('pergunta paralela: a janela aberta no meio do uso entra na sala com o selo de SIDE');
 
   assert.strictEqual(kid.exitCode, undefined, 'o servidor morreu no meio da sequencia');
   assert.strictEqual(kid.err, '', 'saida de erro do servidor: ' + kid.err);

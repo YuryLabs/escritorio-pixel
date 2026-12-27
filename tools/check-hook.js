@@ -670,6 +670,43 @@ async function main() {
   }
   ok('extras: claude code (UserPromptSubmit, PreToolUse, Agent->sub, EnterPlanMode->sup, Notification, Stop, SessionEnd)');
 
+  // ------------------------------ bg: despacho em segundo plano (Qoder)
+  // O chat 05e3df7c (2026-12-19) confirmou o Agent em 11,6 s: sem o sinal de
+  // segundo plano no aviso, a sala trata o fim como primeiro plano e derruba o
+  // subagente da mesa enquanto ele ainda roda.
+  var bgPre = { hook_event_name: 'PreToolUse', session_id: 'bgtest1', cwd: 'C:\\p\\bg',
+    tool_name: 'Agent', tool_use_id: 'call_bg1',
+    tool_input: { description: 'trabalho', subagent_type: 'scout', run_in_background: true } };
+  var rbg1 = await run(['qoder', 'PreToolUse'], { stdin: JSON.stringify(bgPre), port: port });
+  note('bg PreToolUse', rbg1);
+  var bgb1 = await waitForBody(function (item) {
+    return item.body && item.body.id === 'qoder:bgtest1' && item.body.event === 'PreToolUse';
+  }, 1500);
+  assert.ok(bgb1, 'bg Pre: nenhum POST chegou');
+  assert.strictEqual(bgb1.body.helper, 'sub', 'bg Pre: helper esperado');
+  assert.strictEqual(bgb1.body.call, 'call_bg1', 'bg Pre: call esperado');
+  assert.strictEqual(bgb1.body.bg, 1, 'bg Pre: run_in_background true tem de virar bg=1');
+
+  var bgPost = { hook_event_name: 'PostToolUse', session_id: 'bgtest1', cwd: 'C:\\p\\bg',
+    tool_name: 'Agent', tool_use_id: 'call_bg1',
+    tool_response: 'Async agent launched successfully.' };
+  var rbg2 = await run(['qoder', 'PostToolUse'], { stdin: JSON.stringify(bgPost), port: port });
+  note('bg PostToolUse', rbg2);
+  var bgb2 = await waitForBody(function (item) {
+    return item.body && item.body.id === 'qoder:bgtest1' && item.body.event === 'PostToolUse';
+  }, 1500);
+  assert.ok(bgb2, 'bg Post: nenhum POST chegou');
+  assert.strictEqual(bgb2.body.bg, 1, 'bg Post: "Async agent launched" tem de virar bg=1');
+
+  // Chamada sem nenhum sinal: o corpo nao ganha bg (a regra de duracao segue).
+  var fgPre = { hook_event_name: 'PreToolUse', session_id: 'bgtest2', cwd: 'C:\\p\\fg',
+    tool_name: 'Agent', tool_use_id: 'call_fg1', tool_input: { prompt: 'x' } };
+  await run(['qoder', 'PreToolUse'], { stdin: JSON.stringify(fgPre), port: port });
+  var fgb = await waitForBody(bodyWithId('qoder:bgtest2'), 1500);
+  assert.ok(fgb && fgb.body.helper === 'sub', 'fg: helper esperado');
+  assert.strictEqual(fgb.body.bg, undefined, 'fg: sem sinal nao pode haver bg');
+  ok('bg: run_in_background e "Async agent launched" viram bg=1 no aviso');
+
   console.log('\n--- tempos medidos ---');
   timings.forEach(function (line) { console.log(line); });
   console.log('POSTs recebidos: ' + received.length);

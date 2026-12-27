@@ -226,6 +226,32 @@ function helperOf(payload) {
   return '';
 }
 
+// Chamada em segundo plano declarada pelo proprio Qoder: no comeco vale o
+// `tool_input.run_in_background`; no fim, a resposta "Async agent launched".
+// Sem este sinal a sala depende da regra de duracao (BACKGROUND_MS), e um
+// despacho que demora mais de 1,5 s para confirmar derrubava da mesa um
+// subagente que ainda estava rodando (medido 2026-12-19 no chat 05e3df7c: 11,6 s).
+function bgOf(payload) {
+  if (!payload) return false;
+  var input = payload.tool_input || payload.toolInput || null;
+  var call = payload.toolCall && typeof payload.toolCall === 'object' ? payload.toolCall : null;
+  if (!input && call && call.args && typeof call.args === 'object') input = call.args;
+  if (input && typeof input === 'object' &&
+      (input.run_in_background === true || input.run_in_background === 'true')) return true;
+  var resp = payload.tool_response;
+  if (resp === undefined) resp = payload.toolResponse;
+  if (resp === undefined && call) resp = call.response;
+  if (resp === undefined || resp === null) return false;
+  var respText = '';
+  try {
+    respText = typeof resp === 'string' ? resp : JSON.stringify(resp);
+  } catch (error) {
+    return false;
+  }
+  return respText.indexOf('Async agent launched') !== -1 ||
+    respText.indexOf('launched successfully') !== -1;
+}
+
 // O id da chamada de ferramenta: o Qoder manda `tool_use_id`, o Antigravity pode
 // vir dentro de `toolCall`. E o que deixa a sala casar o comeco e o fim da mesma
 // chamada (um subagente em primeiro plano dura; em segundo plano volta em
@@ -258,6 +284,7 @@ function buildBody(payloadText) {
     body.helper = helper;
     var call = callOf(payload);
     if (call) body.call = call;
+    if (bgOf(payload)) body.bg = 1;
   }
   return body;
 }
