@@ -790,6 +790,51 @@ ok('o modulo exporta { Room, DESKS_MAX } com os seis metodos da interface');
   assert.strictEqual(close.changed.length, 1, 'visto 4 s antes do fim do turno conta como visto');
   assert.strictEqual(close.changed[0].state, 'idle');
   ok('attention apaga ao visualizar (viewedAt, com 5 s de folga) ou apos TTL de 5 min');
+
+  // Janela lateral terminada e ja lida: a mesa esvazia na hora, sem esperar o X na
+  // janelinha. `attention` e estado de espera, entao o relogio de silencio (`sideQuietMs`)
+  // nao a toca — sem esta regra a mesa ficaria na tela ate ele fechar a aba, que e
+  // exatamente a reclamacao do Yury de 2026-12-28 ("finalizou a janelinha, finalizou a mesa").
+  var visto = 0;
+  var room4 = new Room({
+    art: art,
+    attentionTtlMs: 300000,
+    qoder: {
+      title: function () { return 'Lateral'; },
+      exists: function () { return true; },
+      isSide: function () { return true; },
+      viewedAt: function () { return visto; }
+    }
+  });
+  var born = room4.event({ agent: 'qoder', id: 'qoder:sideview01',
+    state: 'attention', event: 'Stop', cwd: 'C:\\p\\side' }, T0);
+  assert.strictEqual(born.side, true, 'a mesa nasceu lateral');
+  assert.deepStrictEqual(room4.tick(T0 + 60000), { changed: [], gone: [] },
+    'lateral terminada e nao lida continua na tela (ainda deve o balao de espera)');
+  visto = T0 + 61000;
+  var left = room4.tick(T0 + 62000);
+  assert.deepStrictEqual(left, { changed: [], gone: ['qoder:sideview01'] },
+    'lateral terminada e lida sai da sala no tique seguinte');
+  assert.strictEqual(room4.desks['qoder:sideview01'], undefined, 'a mesa foi apagada');
+
+  // O mesmo aviso num chat PRINCIPAL nao pode esvaziar mesa nenhuma: a espera dele e a
+  // ideia 3 (balao chamando por ele), e ele deixa chats abertos o dia inteiro.
+  var room5 = new Room({
+    art: art,
+    attentionTtlMs: 300000,
+    qoder: {
+      title: function () { return 'Principal'; },
+      exists: function () { return true; },
+      isSide: function () { return false; },
+      viewedAt: function () { return T0 + 1000; }
+    }
+  });
+  room5.event({ agent: 'qoder', id: 'qoder:mainview01',
+    state: 'attention', event: 'Stop', cwd: 'C:\\p\\q' }, T0);
+  var stayed = room5.tick(T0 + 2000);
+  assert.strictEqual(stayed.gone.length, 0, 'chat principal nunca sai por ter sido lido');
+  assert.strictEqual(stayed.changed[0].state, 'idle', 'chat lido so apaga o balao');
+  ok('side task terminada e lida esvazia a mesa; chat principal so apaga o balao');
 })();
 
 // ------------------------------------------------------------------ claude code

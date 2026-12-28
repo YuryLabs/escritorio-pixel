@@ -133,6 +133,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **A finished side task empties its desk once he has read it.** Asked for on 2026-12-28 ("quando
+  abro uma side task, abre uma janelinha do lado… eu queria que quando fechasse ou finalizasse a
+  janelinha finalizasse a mesa"); between *leave when finished* and *leave when finished **and**
+  read*, he chose the second, so the amber "waiting for you" bubble keeps its meaning. `Stop` maps
+  to `attention` and the silence clock deliberately never touches a waiting state, so a finished
+  side desk used to sit at its table until the tab was closed. `Room.tick` now retires a **side**
+  desk in the same tick that `viewedAt` (Qoder's `local_inbox_items.handled_at` — the same signal
+  that clears the replied badge) catches up with the last update; a main chat under identical
+  conditions only loses the bubble, which the new `tools/check-room.js` case pins. Closing the tab
+  is measured end to end too: pressing X moved the map from one tab to zero between two 2 s samples
+  (16:50:07 → 16:50:09), and the live room kept no side desk.
 - **`/config` grew a "Side task: sair após (min)" field** (`sideQuietMin`, 1–480, default 3, in
   pt-BR/en/es), so the ghost-desk patience is a knob instead of a constant. Saving it reaches the
   room on the same tick — `POST /api/config` re-applies `room.sideQuietMs` live — which matters
