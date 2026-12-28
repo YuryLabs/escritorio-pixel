@@ -1057,4 +1057,212 @@ ok('o modulo exporta { Room, DESKS_MAX } com os seis metodos da interface');
   ok('side task: o selo chega do leitor, e pegadico, sobrevive ao dump e nao quebra leitor parcial');
 })();
 
+// ------------------------------------------- mesa lateral muda devolve a mesa: o
+// ------------------------------------------- banco nunca marca a aba fechada, entao
+// ------------------------------------------- o silencio e o relogio so dela
+(function () {
+  // O valor embarcado em lib/room.js (SIDE_QUIET_MS), fixado aqui de proposito:
+  // mexer nele tem de ser decisao, nunca efeito colateral de outra regra. Baixado de
+  // 15 para 3 min em 2026-12-27: medir o fechamento da aba nao deixa sinal nenhum
+  // (banco, hook e log), entao o relogio e o unico juiz, e 15 min de fantasma na mesa
+  // e o que ele reclamou. O painel ajust `sideQuietMin` (caso E cobre a porta).
+  var QUIET = 3 * 60 * 1000;
+
+  function mkReader(side, extra) {
+    var reader = { title: function () { return 'Janela lateral'; },
+      exists: function () { return true; }, isSide: function () { return side; } };
+    for (var k in extra) reader[k] = extra[k];
+    return reader;
+  }
+
+  function mk(side, extra, options) {
+    var opts = { art: art, idleExpireMs: 0 };   // e assim que o painel dele esta
+    opts.qoder = mkReader(side, extra);
+    for (var k in options) opts[k] = options[k];
+    return new Room(opts);
+  }
+
+  function enter(room, id, state, at) {
+    return room.event({ agent: 'qoder', id: id, state: state || 'idle',
+      event: 'Stop', cwd: 'C:\\p\\lado' }, at);
+  }
+
+  // A) o limite exato: um tique antes a mesa esta la, no tique do limite ela sai.
+  var a = mk(true);
+  enter(a, 'qoder:l1', 'idle', T0);
+  assert.deepStrictEqual(a.tick(T0 + QUIET - 1), { changed: [], gone: [] },
+    'side quieta: antes do limite a mesa ainda nao pode sair');
+  assert.deepStrictEqual(a.tick(T0 + QUIET), { changed: [], gone: ['qoder:l1'] },
+    'side quieta: a janela fechada tem de sair por `gone`, senao a pagina nao faz ela andar ate a porta');
+  assert.strictEqual(a.sessions().length, 0, 'side quieta: a mesa ficou na sala');
+  assert.deepStrictEqual(a.dump(), [], 'side quieta: o dump ainda guarda a mesa morta');
+
+  // A volta: ele reabre a aba e manda outra pergunta, a mesa reabre com o prisma.
+  var back = enter(a, 'qoder:l1', 'working', T0 + QUIET + 1000);
+  assert.ok(back, 'side quieta: reabrir a aba nao reabriu a mesa');
+  assert.strictEqual(back.side, true, 'side quieta: a mesa reaberta sem prisma');
+
+  // B) conversa PRINCIPAL muda pelo mesmo tempo fica: e assim que ele usa o PC, com
+  // `idleExpireMin: 0` — a mesa imortal da reclamacao e so das janelas laterais.
+  var b = mk(false);
+  enter(b, 'qoder:main1', 'idle', T0);
+  assert.deepStrictEqual(b.tick(T0 + 40 * QUIET), { changed: [], gone: [] },
+    'mesa principal: o teto lateral nao pode levar um chat que ele deixa aberto ha dias');
+
+  // C) a mesa lateral que esta PEDINDO algo nao sai, por mais que o relogio ande.
+  var c = mk(true, { activity: function () { return { kind: 'wait', wait: true, at: T0 }; } });
+  enter(c, 'qoder:l2', 'idle', T0);
+  var waiting = c.tick(T0 + QUIET);
+  assert.deepStrictEqual(waiting.gone, [], 'side esperando: a mesa saiu enquanto esperava ele');
+  assert.strictEqual(c.sessions()[0].state, 'notification', 'side esperando: nao virou espera');
+  assert.strictEqual(c.desks['qoder:l2'].kind, 'wait', 'side esperando: perdeu o tipo da espera');
+  assert.deepStrictEqual(c.tick(T0 + 10 * QUIET).gone, [],
+    'side esperando: o teto nao vale para quem esta pedindo resposta');
+
+  // D) atividade recente empurra o relogio: a janela trabalhou ate quase o limite.
+  var d = mk(true);
+  enter(d, 'qoder:l3', 'idle', T0);
+  enter(d, 'qoder:l3', 'working', T0 + QUIET - 1000);
+  assert.deepStrictEqual(d.tick(T0 + QUIET).gone, [],
+    'side ativa: um aviso novo tinha de valer pelo relogio');
+
+  // E) o teto e uma porta do Room, nao um numero solto no meio do tick.
+  var e = mk(true, {}, { sideQuietMs: 1000 });
+  enter(e, 'qoder:l4', 'idle', T0);
+  assert.deepStrictEqual(e.tick(T0 + 999), { changed: [], gone: [] },
+    'sideQuietMs: antes do teto escolhido a mesa ja saiu');
+  assert.deepStrictEqual(e.tick(T0 + 1000).gone, ['qoder:l4'],
+    'sideQuietMs: a porta do Room nao foi obedecida');
+
+  // F) quem liga a limpeza geral continua sendo atendido nas mesas principais.
+  var f = mk(false, {}, { idleExpireMs: 5 * 60 * 1000 });
+  enter(f, 'qoder:main2', 'idle', T0);
+  assert.deepStrictEqual(f.tick(T0 + 5 * 60 * 1000).gone, ['qoder:main2'],
+    'idleExpireMs: a limpeza geral parou de valer para mesa principal');
+  ok('mesa lateral: o silencio devolve a mesa, e espera e chat principal continuam intocaveis');
+})();
+
+// ---------------------------------------------------------------------- bionic
+// O quarto agente nao tem hook nenhum (medido no bundle 1.2.7 do LM Studio): quem
+// empurra os avisos dele e o leitor do banco, na batida do servidor. A sala nao pode
+// saber a diferenca — mesma tabela de eventos, mesmos contratos de leitor.
+(function () {
+  var nome = 'Pentest de senhas via placa de video';
+  var room = new Room({ art: art });
+  var aceita = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse',
+    'PostToolUseFailure', 'PreInvocation', 'PostInvocation', 'Stop', 'Notification',
+    'SessionEnd'];
+  for (var i = 0; i < aceita.length; i++) {
+    var desk = room.event({ agent: 'bionic', id: 'bionic:ev-' + i, event: aceita[i],
+      state: 'working', cwd: 'C:\\projetos\\artcraft' }, T0 + i);
+    assert.ok(desk, 'bionic: a sala recusou o aviso ' + aceita[i]);
+    assert.strictEqual(desk.agent, 'bionic', 'bionic: a placa diz o agente');
+    assert.strictEqual(desk.label, 'artcraft', 'bionic: sem titulo, a pasta do projeto veste a placa');
+  }
+  assert.strictEqual(room.event({ agent: 'bionic', id: 'bionic:novo', event: 'TomeCafe',
+    state: 'working' }, T0), null, 'bionic: aviso fora da tabela nao ganha mesa');
+  ok('bionic: os dez avisos que o leitor emite acham mesa na sala, e o de fora cai');
+})();
+
+(function () {
+  var vivo = true;
+  var visto = 0;
+  var reader = {
+    title: function (id) { return id === 'bionic:cmp' ? '' : 'Maconha: lei e habeas corpus'; },
+    exists: function () { return vivo; },
+    viewedAt: function () { return visto; },
+    isSubagent: function (id) { return id === 'bionic:cmp' || id === 'bionic:rev'; }
+  };
+  var room = new Room({ art: art, bionic: reader });
+
+  // O filho transitorio e ajuda na mesa do pai, nunca mesa propria — nem quando o
+  // leitor (ou um aviso na mao) tenta.
+  assert.strictEqual(room.event({ agent: 'bionic', id: 'bionic:cmp', event: 'PreInvocation',
+    state: 'working', helper: 'sub', call: 'cmp' }, T0), null,
+    'bionic: a compactacao nao pode virar mesa');
+
+  // A ajuda acende por call id e apaga por call id, do jeito que o leitor manda.
+  var pai = room.event({ agent: 'bionic', id: 'bionic:m', event: 'PreToolUse',
+    state: 'working', cwd: 'C:\\projetos\\artcraft' }, T0);
+  assert.strictEqual(pai.label, 'Maconha: lei e habeas corpus',
+    'bionic: o titulo do leitor manda na placa');
+  var dois = room.event({ agent: 'bionic', id: 'bionic:m', event: 'PreInvocation',
+    state: 'working', helper: 'sup', call: 'rev' }, T0 + 100);
+  assert.deepStrictEqual(dois.helpers, ['sup'], 'bionic: o revisor e supervisor na mesa');
+  var tres = room.event({ agent: 'bionic', id: 'bionic:m', event: 'PreInvocation',
+    state: 'working', helper: 'sub', call: 'cmp' }, T0 + 200);
+  assert.deepStrictEqual(tres.helpers, ['sup', 'sub'], 'bionic: os dois ajudam juntos');
+  var fecha = room.event({ agent: 'bionic', id: 'bionic:m', event: 'PostInvocation',
+    state: 'working', helper: 'sup', call: 'rev' }, T0 + 5000);
+  assert.deepStrictEqual(fecha.helpers, ['sub'], 'bionic: o PostInvocation fecha so a conta dele');
+
+  // Sem activity() nenhum, a mesa que o banco deixou trabalhando tem de parar sozinha.
+  // O relogio da mesa e o do ultimo aviso (T0 + 5000), entao o corte de 3 min conta
+  // dele para frente.
+  var para = room.tick(T0 + 5000 + 3 * 60 * 1000);
+  var stopped = null;
+  for (var c = 0; c < para.changed.length; c++) {
+    if (para.changed[c].id === 'bionic:m') stopped = para.changed[c];
+  }
+  assert.ok(stopped, 'bionic: a mesa parada nao apareceu no tick');
+  assert.strictEqual(stopped.state, 'idle', 'bionic: tres minutos sem escrever = parado');
+  assert.deepStrictEqual(stopped.helpers, [], 'bionic: sair do trabalho leva a ajuda embora');
+
+  // O "respondeu" apaga quando ele abre o chat no app.
+  var sala2 = new Room({ art: art, bionic: reader });
+  sala2.event({ agent: 'bionic', id: 'bionic:at', event: 'Stop', state: 'attention' }, T0);
+  assert.strictEqual(sala2.tick(T0 + 1000).changed.length, 0,
+    'bionic: attention sem visto fica aceso');
+  visto = T0 + 500;
+  var limpa = sala2.tick(T0 + 1500);
+  assert.strictEqual(limpa.changed.length, 1, 'bionic: o visto nao trocou a mesa');
+  assert.strictEqual(limpa.changed[0].state, 'idle',
+    'bionic: abrir o chat no app apaga o "respondeu"');
+
+  // A conversa apagada no banco sai da sala pela porta do `exists`.
+  vivo = false;
+  assert.deepStrictEqual(sala2.tick(T0 + 2000).gone, ['bionic:at'],
+    'bionic: linha apagada no banco tem de tirar a mesa da sala');
+  ok('bionic: titulo, ajuda por call id, mesa parada, visto e saida da sala valem aqui tambem');
+})();
+// ------------------------------------------------------- bionic nao e janela lateral
+(function () {
+  // O Bionic nao tem side chat: se a mesa dele algum dia for marcada como janela
+  // lateral, o corte de 15 min do silencio fecha ela sozinha e a placa some no meio
+  // da conversa. Esta pinagem segura o contrario dos dois lados: a marca e o relogio.
+  var reader = {
+    recent: function () { return []; },
+    newSides: function () { return []; },
+    exists: function () { return true; }
+  };
+  var room = new Room({ art: art, bionic: reader });
+  var t = 1000000;
+  var mesa = room.event({ agent: 'bionic', id: 'bionic:lado', event: 'Stop',
+    state: 'idle' }, t);
+  assert.ok(mesa, 'bionic lado: a mesa nasceu');
+  assert.strictEqual(mesa.side, false, 'bionic lado: a placa nao e de janela lateral');
+
+  // 40 minutos de silencio: uma mesa de janela lateral ja teria saido pela porta do
+  // `sideQuietMs` (15 min); a do Bionic fica porque o relogio dela e o das mesas
+  // comuns, e o teste nao tem teto de ocioso (idleExpireMs 0).
+  var tarde = room.tick(t + 40 * 60 * 1000);
+  assert.deepStrictEqual(tarde.gone, [], 'bionic lado: o silencio nao tira a mesa');
+  assert.strictEqual(room.sessions()[0].side, false, 
+    'bionic lado: o tick nao pinta a mesa de janela lateral');
+
+  // O arquivo de estado carrega a marca: ida e volta tem de manter o "nao".
+  var dump = room.dump();
+  var gravada = null;
+  for (var d = 0; d < dump.length; d++) {
+    if (dump[d] && dump[d].id === 'bionic:lado') gravada = dump[d];
+  }
+  assert.ok(gravada, 'bionic lado: a mesa vai para o arquivo de estado');
+  var outra = new Room({ art: art, bionic: reader });
+  outra.load([gravada]);
+  assert.strictEqual(outra.sessions()[0].side, false,
+    'bionic lado: a volta do arquivo nao inventa janela lateral');
+
+  ok('bionic lado: a mesa do Bionic nunca e janela lateral, nem no tick nem no disco');
+})();
+
 console.log('\nok: a sala vira as mesas a partir dos avisos e do disco.');

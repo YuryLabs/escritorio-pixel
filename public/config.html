@@ -191,6 +191,7 @@
           <div class="sub" id="altUrls" style="margin-top:8px;"></div>
         </div>
       </div>
+      <div class="sub" style="margin-top:10px;" data-i18n="homeHint">Tela cheia no iPad: abra no Safari, toque em Compartilhar e escolha Adicionar à Tela de Início. O ícone abre a sala sem as barras do Safari, nos 1024 × 768 exatos.</div>
     </section>
 
     <section class="card">
@@ -273,6 +274,10 @@
           <option value="60" data-i18n="expire60">Após 1 hora</option>
           <option value="120" data-i18n="expire120">Após 2 horas</option>
         </select>
+      </div>
+      <div class="row">
+        <div><label for="sideQuietMin" data-i18n="sideQuietLabel">Side task: sair após (min)</label><small data-i18n="sideQuietSmall">Fechar a aba não avisa o servidor — a mesa lateral sai depois deste silêncio</small></div>
+        <input type="number" id="sideQuietMin" min="1" max="480">
       </div>
       <div class="row">
         <div><label for="dozeSec" data-i18n="dozeLabel">Tempo para cochilar (s)</label><small data-i18n="dozeSmall">Segundos parado antes do "zzz"</small></div>
@@ -534,11 +539,13 @@
       urlHint: 'Endereço recomendado (sobrevive a troca de IP):',
       btnCopy: 'Copiar endereço',
       altUrlsPrefix: 'Ou por IP: ',
+      homeHint: 'Tela cheia no iPad: abra no Safari, toque em Compartilhar e escolha Adicionar à Tela de Início. O ícone abre a sala sem as barras do Safari, nos 1024 × 768 exatos.',
       cardAgentsTitle: 'Agentes e Ações',
-      hooksHint: 'Status dos hooks instalados nesta máquina (somente leitura):',
+      hooksHint: 'Status dos hooks instalados nesta máquina (somente leitura). O Bionic não tem hook: é lido no banco do app.',
       loading: 'Carregando...',
       hookActive: 'ativo',
       hookMissing: 'sem hook',
+      hookDisk: 'lido no disco',
       hookNotFound: 'não encontrado',
       demoLabel: 'Modo demonstração ao vivo',
       demoSmall: 'Mostra chats fictícios animados para testar sem usar tokens',
@@ -577,6 +584,8 @@
       restore120: 'Manter últimas 2 horas',
       expireLabel: 'Limpeza automática parada',
       expireSmall: 'Remove mesa ociosa após X minutos sem atividade',
+      sideQuietLabel: 'Side task: sair após (min)',
+      sideQuietSmall: 'Fechar a aba não avisa o servidor — a mesa lateral sai depois deste silêncio',
       expire0: 'Nunca',
       expire15: 'Após 15 min',
       expire30: 'Após 30 min',
@@ -618,11 +627,13 @@
       urlHint: 'Recommended address (survives IP changes):',
       btnCopy: 'Copy address',
       altUrlsPrefix: 'Or by IP: ',
+      homeHint: 'Full screen on iPad: open it in Safari, tap Share, then Add to Home Screen. The icon opens the room without Safari bars, at exactly 1024 × 768.',
       cardAgentsTitle: 'Agents & Actions',
-      hooksHint: 'Status of hooks installed on this machine (read-only):',
+      hooksHint: 'Status of hooks installed on this machine (read-only). Bionic has no hook: it is read from the app database.',
       loading: 'Loading...',
       hookActive: 'active',
       hookMissing: 'no hook',
+      hookDisk: 'read on disk',
       hookNotFound: 'not found',
       demoLabel: 'Live demo mode',
       demoSmall: 'Shows animated sample chats to test without spending tokens',
@@ -661,6 +672,8 @@
       restore120: 'Keep last 2 hours',
       expireLabel: 'Auto-clear idle desks',
       expireSmall: 'Removes idle desk after X inactive minutes',
+      sideQuietLabel: 'Side task: leave after (min)',
+      sideQuietSmall: 'Closing the tab tells the server nothing — the side desk leaves after this much silence',
       expire0: 'Never',
       expire15: 'After 15 min',
       expire30: 'After 30 min',
@@ -702,11 +715,13 @@
       urlHint: 'Dirección recomendada (resiste cambios de IP):',
       btnCopy: 'Copiar dirección',
       altUrlsPrefix: 'O por IP: ',
+      homeHint: 'Pantalla completa en iPad: ábrala en Safari, toque Compartir y elija Añadir a la pantalla de inicio. El ícono abre la sala sin barras de Safari, en 1024 × 768 exactos.',
       cardAgentsTitle: 'Agentes y Acciones',
-      hooksHint: 'Estado de los hooks instalados en esta máquina (solo lectura):',
+      hooksHint: 'Estado de los hooks instalados en esta máquina (solo lectura). Bionic no tiene hook: se lee de la base de datos de la app.',
       loading: 'Cargando...',
       hookActive: 'activo',
       hookMissing: 'sin hook',
+      hookDisk: 'leído en disco',
       hookNotFound: 'no encontrado',
       demoLabel: 'Modo demostración en vivo',
       demoSmall: 'Muestra chats ficticios animados para probar sin gastar tokens',
@@ -745,6 +760,8 @@
       restore120: 'Mantener últimas 2 horas',
       expireLabel: 'Limpieza automática inactiva',
       expireSmall: 'Quita mesa inactiva tras X minutos sin actividad',
+      sideQuietLabel: 'Side task: salir tras (min)',
+      sideQuietSmall: 'Cerrar la pestaña no avisa al servidor — la mesa lateral sale tras este silencio',
       expire0: 'Nunca',
       expire15: 'Después de 15 min',
       expire30: 'Después de 30 min',
@@ -780,7 +797,7 @@
   };
 
   var FIELDS = ['lang', 'theme', 'windowView', 'dozeSec', 'wanderSec', 'restoreMin',
-    'idleExpireMin', 'showHelpers', 'showTokens', 'showBalloons', 'nightDim',
+    'idleExpireMin', 'sideQuietMin', 'showHelpers', 'showTokens', 'showBalloons', 'nightDim',
     'nightDimStart', 'nightDimEnd', 'soundMode'];
   var defaults = {};
   var currentUrl = '';
@@ -808,8 +825,12 @@
     document.getElementById('hooksList').innerHTML = cachedHookItems.map(function (it) {
       var ok = it.info && it.info.installed;
       var found = it.info && it.info.fileExists;
-      var cls = ok ? 'dot ok' : (found ? 'dot warn' : 'dot');
-      var label = ok ? tr('hookActive') : (found ? tr('hookMissing') : tr('hookNotFound'));
+      // Agente sem hook nenhum (o Bionic): nada para instalar, a sala le o banco do app.
+      // So conta como "lido no disco" se o app existe; sem pasta, e nao encontrado igual aos outros.
+      var disk = found && it.info && it.info.noHook;
+      var cls = ok || disk ? 'dot ok' : (found ? 'dot warn' : 'dot');
+      var label = ok ? tr('hookActive') : disk ? tr('hookDisk') :
+        (found ? tr('hookMissing') : tr('hookNotFound'));
       return '<span class="badge"><span class="' + cls + '"></span>' +
         it.name + ': ' + label + '</span>';
     }).join('');
@@ -894,7 +915,8 @@
     cachedHookItems = [
       { name: 'Qoder', info: hooks.qoder },
       { name: 'Antigravity', info: hooks.antigravity },
-      { name: 'Claude Code', info: hooks.claude }
+      { name: 'Claude Code', info: hooks.claude },
+      { name: 'Bionic', info: hooks.bionic }
     ];
     renderHooks();
   }

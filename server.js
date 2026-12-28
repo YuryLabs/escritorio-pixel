@@ -27,6 +27,7 @@ const ws = require('./lib/ws-server');
 const { Room } = require('./lib/room');
 const { Antigravity } = require('./lib/antigravity');
 const { Qoder } = require('./lib/qoder');
+const { Bionic } = require('./lib/bionic');
 const configMod = require('./lib/config');
 const demo = require('./lib/demo');
 
@@ -107,15 +108,19 @@ function computeAssetsVersion() {
 
 let assetVer = computeAssetsVersion();
 
-// Os dois leitores e a sala. O Qoder nao e consultado pelo tick da sala: quem
-// consulta o banco e o servidor, aqui embaixo (TICK_MS).
+// Os tres leitores e a sala. O Qoder nao e consultado pelo tick da sala: quem
+// consulta o banco e o servidor, aqui embaixo (TICK_MS). O Bionic nao tem hook
+// nenhum (medido no app 1.2.7): a unica fonte dele e o banco, lido aqui.
 const antigravity = new Antigravity({ home: HOME });
 const qoder = new Qoder({ home: HOME, log: note });
+const bionic = new Bionic({ home: HOME, log: note });
 const room = new Room({
   art: art,
   antigravity: antigravity,
   qoder: qoder,
-  idleExpireMs: currentConfig.idleExpireMin * 60 * 1000
+  bionic: bionic,
+  idleExpireMs: currentConfig.idleExpireMin * 60 * 1000,
+  sideQuietMs: currentConfig.sideQuietMin * 60 * 1000
 });
 
 const clients = new Set();
@@ -224,9 +229,10 @@ function seedRoom() {
   const fromFile = room.sessions().length;
   const fromQoder = seedFacts('qoder', qoder, cutoff).length;
   const fromAg = seedFacts('antigravity', antigravity, cutoff).length;
+  const fromBionic = seedFacts('bionic', bionic, cutoff).length;
   const ms = Date.now() - started;
   console.log('Sala: ' + room.sessions().length + ' mesas (estado ' + fromFile +
-    ', disco ' + (fromQoder + fromAg) + ') em ' + ms + ' ms');
+    ', disco ' + (fromQoder + fromAg + fromBionic) + ') em ' + ms + ' ms');
   stateDirty = true;
 }
 
@@ -302,6 +308,30 @@ function tick() {
     qoder.refresh(now);
   } catch (error) {
     note('qoder.refresh: ' + errorMessage(error));
+  }
+  // O Bionic e o unico leitor que empilha fatos: ele nao tem hook, entao a virada
+  // que o banco mostra precisa virar o aviso de sala aqui. Cada virada ja vem com
+  // o tempo em que aconteceu (o `createdTimestamp` da entrada), nao o relogio do
+  // tick — senao uma conversa que trabalhou a manha inteira pareceria ativa agora.
+  try {
+    bionic.refresh(now);
+    const turns = bionic.changes();
+    // Marca o estado como sujo ANTES de entregar: se um aviso lancar no meio, as
+    // viradas que ja sairam continuam indo para o arquivo de estado.
+    if (turns.length) stateDirty = true;
+    for (const turn of turns) {
+      try {
+        const session = room.event(turn.body, turn.at);
+        if (session) broadcast({ type: 'session', session: session });
+      } catch (error) {
+        // A pilha ja foi esvaziada e o leitor nao reempilha o mesmo estado: um aviso
+        // que lanca nao pode congelar a mesa nem derrubar as viradas seguintes.
+        note('bionic: aviso descartado (' + (turn.body && turn.body.id) + '): ' +
+          errorMessage(error));
+      }
+    }
+  } catch (error) {
+    note('bionic: ' + errorMessage(error));
   }
   // A janela lateral do Antigravity (a 'Pergunta paralela') e uma conversa de
   // verdade que o app nao anuncia: sem esta batida a mesa so apareceria quando o
@@ -458,7 +488,15 @@ function readHooksStatus() {
     claudeInfo.installed = rawC.indexOf('escritorio-hook') !== -1;
   } catch (error) {}
 
-  return { qoder: qoderInfo, antigravity: agInfo, claude: claudeInfo };
+  // O Bionic nao tem hook nem arquivo de configuracao do painel: o que existe no
+  // disco dele e o banco do app. `installed` e sempre falso (nao ha o que instalar)
+  // e `noHook` marca a legenda honesta na plaquinha: fonte lida no disco.
+  const bionicInfo = { fileExists: false, installed: false, noHook: true };
+  try {
+    bionicInfo.fileExists = fs.existsSync(path.join(HOME, '.lmstudio', 'apps', 'bionic'));
+  } catch (error) {}
+
+  return { qoder: qoderInfo, antigravity: agInfo, claude: claudeInfo, bionic: bionicInfo };
 }
 
 function handleApi(pathname, request, response) {
@@ -488,6 +526,7 @@ function handleApi(pathname, request, response) {
           return;
         }
         room.idleExpireMs = currentConfig.idleExpireMin * 60 * 1000;
+        room.sideQuietMs = currentConfig.sideQuietMin * 60 * 1000;
         stateDirty = true;
         broadcast({ type: 'config', config: currentConfig });
         respondJson(response, 200, { ok: true, config: currentConfig });
