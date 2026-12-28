@@ -15,7 +15,7 @@ Paste the tail of the run, not a claim that it passed:
 node tools/check-all.js
 ```
 
-- [ ] All eleven suites pass on my machine (verbatim output above)
+- [ ] All twelve suites pass on my machine (verbatim output above)
 - [ ] `es5` untouched or extended for a new front-end file
 - [ ] No new dependency, no lockfile, no build step
 

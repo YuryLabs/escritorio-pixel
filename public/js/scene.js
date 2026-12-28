@@ -172,7 +172,10 @@
   };
 
   // A cor de cada agente na plaquinha da mesa.
-  var AGENT_COLORS = { qoder: '#7aa2f7', antigravity: '#bb9af7', claude: '#e0af68' };
+  // A cor de cada agente na plaquinha e no brilho do monitor. O teal do Bionic e o
+  // mesmo --green do painel: na sala nao ha outra cor fria sobrando, e o verde-acido
+  // gritaria ao lado do azul, do roxo e do ambar pastel que os outros tres usam.
+  var AGENT_COLORS = { qoder: '#7aa2f7', antigravity: '#bb9af7', claude: '#e0af68', bionic: '#73daca' };
 
   // A plaquinha fica pendurada na beirada da mesa, nao em cima do tampo: a linha 20
   // cai na regua de baixo do tampo (a quina clara e a 28 da arte), liberando as linhas
@@ -314,26 +317,44 @@
   var DESK_TAG_TOP = 1;
 
   // O prisma de mesa da side task: um cartao dobrado em pe no tampo, do lado
-  // esquerdo do monitor, com SIDE / DESK em duas linhas. Medido na mesa desenhada
-  // (arte 56x36 em dx,dy-4): as colunas 1..13 vao da madeira ate a borda do monitor e
-  // as linhas dy+1..dy+12 ficam acima do painel da frente (a plaquinha do agente
-  // comeca em dy+15) e longe do numero da mesa (dy+1..dy+9, colunas 22..34). O pe do
-  // abajur fica atras do cartao, que e o canto dele numa mesa de verdade. O boneco
-  // sentado nao tape nada: a mesa (e o prisma) desenham depois dele.
-  var PRISM_W = 13;
-  var PRISM_H = 11;
+  // esquerdo do monitor, com SIDE / TASK em duas linhas. Diz "task" e não "desk"
+  // porque a cena inteira já é feita de mesas: o que distingue esta mesa é o tipo de
+  // trabalho dela, e "side task" é o nome que o próprio app dá à janela. Medido na
+  // mesa desenhada
+  // (arte 56x36 em dx,dy-4): a base fica na linha dy+12 (a plaquinha do agente
+  // comeca em dy+15) e o cartao encosta no monitor — um cartao de mesa de verdade
+  // fica na frente do pe da tela, nao flutuando na madeira. O pe do abajur fica
+  // atras do cartao, que e o canto dele numa mesa de verdade. O boneco sentado nao
+  // tape nada: a mesa (e o prisma) desenham depois dele.
+  //
+  // As letras NAO usam `target.text`: no navegador aquilo e a fonte do sistema
+  // (Arial) e a 3,2 celulas = 6 px no iPad 2 vira mancha, e no render do PC os
+  // pontos de 0,64 celula caem em 1,28 px — metade ligada, metade desligada, o que
+  // desenha cunhas e triangulos dentro das letras. Aqui cada ponto do glifo e uma
+  // celula de arte inteira: 2 px nitidos no tablet, iguais nos dois desenhadores.
+  var PRISM_FONT = {
+    S: ['.##', '#..', '.#.', '..#', '##.'],
+    I: ['###', '.#.', '.#.', '.#.', '###'],
+    D: ['##.', '#.#', '#.#', '#.#', '##.'],
+    E: ['###', '#..', '##.', '#..', '###'],
+    K: ['#.#', '##.', '#..', '##.', '#.#'],
+    T: ['###', '.#.', '.#.', '.#.', '.#.'],
+    A: ['.#.', '#.#', '###', '#.#', '#.#']
+  };
+  var PRISM_GLYPH_W = 3;
+  var PRISM_GLYPH_H = 5;
+  var PRISM_GAP = 1;
+  var PRISM_LINE1 = 1;   // linhas dentro da face, contadas do topo do cartao
+  var PRISM_LINE2 = 7;
+  var PRISM_W = PRISM_GLYPH_W * 4 + PRISM_GAP * 3 + 2;   // 17
+  var PRISM_H = PRISM_LINE2 + PRISM_GLYPH_H + 1;         // 13
   var PRISM_LX = 1;    // coluna no tampo, a partir de dx
-  var PRISM_LY = 1;    // linha do topo, a partir de dy
-  var PRISM_TEXT = 3.2;
-  var PRISM_L1 = 1;    // faixa de cada linha, relativas ao topo do cartao
-  var PRISM_L1_H = 5;
-  var PRISM_L2 = 6;
-  var PRISM_L2_H = 4;
+  var PRISM_LY = 12 - PRISM_H;   // base em dy+12, o mesmo lugar de antes
+  var PRISM_BACK = '#b8b2a4';
   // Carregado na mao: a mesma ancora dos objetos que o sub leva (14 celulas acima da
   // linha dos pes), so que pelo lado direito, onde a silhueta termina na coluna 27.
   var PRISM_HX = 24;
   var PRISM_HY = 14;
-  var PRISM_BACK = '#b8b2a4';
 
   var DECOR = [
     { sprite: 'plant', x: 4, y: 28 },
@@ -1617,7 +1638,9 @@
     }
     if (this.notice) {
       if (empty) target.text(ROOM_W / 2, ROOM_H / 2 - 8, this.notice, this.theme.label, ROOM_W - 40, 9);
-      else target.text(120, 2, this.notice, this.theme.notice, 220);
+      // y = 12 celulas: em tela cheia (web app da Tela de Início) a barra de status
+      // translucida do iOS cobre os 20 px (10 celulas) de topo da parede.
+      else target.text(120, 12, this.notice, this.theme.notice, 220);
     }
 
     // De cima para baixo, fileira a fileira: quem esta em pe passa por tras das
@@ -1992,6 +2015,13 @@
   // frente, a frente e clara com a borda escura (a mesma linguagem do cracha) e as
   // duas linhas no meio. `x`,`y` sao o canto superior esquerdo da face da frente;
   // `grounded` poe a sombra de um pixel embaixo, para ele parecer em pe no tampo.
+  Scene.prototype.prismWord = function (target, x, y, word, color) {
+    for (var i = 0; i < word.length; i++) {
+      this.glyph(target, PRISM_FONT[word.charAt(i)], x + i * (PRISM_GLYPH_W + PRISM_GAP),
+        y, color, 1, 1);
+    }
+  };
+
   Scene.prototype.prismCard = function (target, x, y, grounded) {
     if (grounded) target.rect(x + 1, y + PRISM_H, PRISM_W - 2, 1, '#0f111c', 0.25);
     target.rect(x + 1, y - 1, PRISM_W - 2, 1, PRISM_BACK);
@@ -1999,8 +2029,8 @@
     target.rect(x, y, 1, PRISM_H, TAG_INK);
     target.rect(x + PRISM_W - 1, y, 1, PRISM_H, TAG_INK);
     target.rect(x + 1, y + PRISM_H - 1, PRISM_W - 2, 1, TAG_INK);
-    target.text(x + PRISM_W / 2, y + PRISM_L1, 'SIDE', TAG_INK, PRISM_W - 2, PRISM_TEXT, 2.5, PRISM_L1_H);
-    target.text(x + PRISM_W / 2, y + PRISM_L2, 'DESK', TAG_INK, PRISM_W - 2, PRISM_TEXT, 2.5, PRISM_L2_H);
+    this.prismWord(target, x + 1, y + PRISM_LINE1, 'SIDE', TAG_INK);
+    this.prismWord(target, x + 1, y + PRISM_LINE2, 'TASK', TAG_INK);
   };
 
   // Na entrada e na saida ele carrega o prisma na mao; nos outros modos (sentado,

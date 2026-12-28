@@ -257,6 +257,9 @@ async function main() {
   var home = tmpDir('srv-home');
   fs.mkdirSync(path.join(home, '.gemini', 'antigravity', 'brain'), { recursive: true });
   fs.mkdirSync(path.join(home, '.gemini', 'antigravity', 'annotations'), { recursive: true });
+  // O Bionic de mentira e so a pasta do app no caminho que o servidor consulta: sem
+  // banco dentro, o leitor nao tem o que ler e nao fala nada no log.
+  fs.mkdirSync(path.join(home, '.lmstudio', 'apps', 'bionic'), { recursive: true });
   var stateFile = path.join(home, 'room.json');
   var srvCfgFile = path.join(home, 'settings.json');
   fs.writeFileSync(stateFile, JSON.stringify([
@@ -281,6 +284,58 @@ async function main() {
   assert.ok(page.text.indexOf('value="tokyo"') !== -1 && page.text.indexOf('value="paris"') !== -1 &&
     page.text.indexOf('value="nyc"') !== -1 && page.text.indexOf('value="cairo"') !== -1);
   console.log('ok  GET /config serve o painel web com QR Code');
+
+  // O painel e uma pagina com script dentro: sem DOM aqui, o jeito honesto de testar a
+  // plaquinha e arrancar a funcao do texto servido e executa-la com um `document` de
+  // mentira. O Bionic nao tem hook nenhum: com o app instalado a linha tem de ficar verde
+  // como "lido no disco", sem app tem de dizer que nao encontrou, e em nenhum dos dois pode
+  // prometer uma instalacao que nao existe.
+  assert.ok(page.text.indexOf("name: 'Bionic'") !== -1,
+    'painel: a lista de agentes nao tem uma linha para o Bionic');
+  var renderBlock = page.text.slice(page.text.indexOf('function renderHooks'),
+    page.text.indexOf('function applyLang'));
+  assert.ok(renderBlock.indexOf('function renderHooks') === 0,
+    'painel: renderHooks nao aparece na pagina servida');
+  var desenharPlacas = new Function('document', 'tr', 'cachedHookItems',
+    renderBlock + '\nreturn renderHooks;');
+  var TRUCA = { hookActive: 'ativo', hookMissing: 'sem hook', hookDisk: 'lido-no-disco',
+    hookNotFound: 'nao-encontrado' };
+  function placas(items) {
+    var el = { innerHTML: '' };
+    desenharPlacas({ getElementById: function () { return el; } },
+      function (chave) { return TRUCA[chave] || '?'; }, items)();
+    return el.innerHTML;
+  }
+  var osQuatro = placas([
+    { name: 'Qoder', info: { fileExists: true, installed: true } },
+    { name: 'Antigravity', info: { fileExists: true, installed: false } },
+    { name: 'Claude Code', info: { fileExists: false, installed: false } },
+    { name: 'Bionic', info: { fileExists: true, installed: false, noHook: true } }
+  ]);
+  assert.ok(osQuatro.indexOf('Bionic: lido-no-disco') !== -1,
+    'painel: a linha do Bionic nao diz que a fonte e o disco: ' + osQuatro);
+  assert.ok(osQuatro.indexOf('Qoder: ativo') !== -1 && osQuatro.indexOf('Antigravity: sem hook') !== -1 &&
+    osQuatro.indexOf('Claude Code: nao-encontrado') !== -1,
+    'painel: os tres agentes de hook mudaram de legenda: ' + osQuatro);
+  function badgeDe(html, nome) {
+    var pedacos = html.split('<span class="badge">');
+    for (var i = 0; i < pedacos.length; i++) {
+      if (pedacos[i].indexOf(nome + ':') !== -1) return pedacos[i];
+    }
+    return '(nenhuma placa chamada ' + nome + ')';
+  }
+  var placaBi = badgeDe(osQuatro, 'Bionic');
+  assert.ok(placaBi.indexOf('dot ok') !== -1,
+    'painel: com o app presente, a bolinha do Bionic nao esta verde: ' + placaBi);
+  var semApp = placas([
+    { name: 'Bionic', info: { fileExists: false, installed: false, noHook: true } }
+  ]);
+  var placaSem = badgeDe(semApp, 'Bionic');
+  assert.ok(placaSem.indexOf('dot ok') === -1 && placaSem.indexOf('lido-no-disco') === -1,
+    'painel: sem o app instalado o Bionic nao pode dizer que le o disco: ' + placaSem);
+  assert.ok(placaSem.indexOf('Bionic: nao-encontrado') !== -1,
+    'painel: sem o app, a linha do Bionic nao diz que nao encontrou: ' + placaSem);
+  console.log('ok  painel /config: os quatro agentes listados e o Bionic legendado pelo disco');
 
   var favSvg = await request(kid.port, 'GET', '/favicon.svg');
   assert.strictEqual(favSvg.status, 200);
@@ -307,6 +362,15 @@ async function main() {
   assert.strictEqual(hooksRes.status, 200);
   var hooksJson = JSON.parse(hooksRes.text);
   assert.ok(hooksJson.qoder && hooksJson.antigravity && hooksJson.claude);
+  // O Bionic nao tem hook: o painel tem de dizer que a fonte e o banco do app, e
+  // nunca prometer "instalado" para uma coisa que nao existe.
+  assert.ok(hooksJson.bionic, 'GET /api/hooks nao fala do Bionic');
+  assert.strictEqual(hooksJson.bionic.fileExists, true,
+    'bionic: o banco do app no home de mentira nao foi visto');
+  assert.strictEqual(hooksJson.bionic.installed, false,
+    'bionic: o painel diz que ha hook instalado onde nao pode haver');
+  assert.strictEqual(hooksJson.bionic.noHook, true,
+    'bionic: falta a marca de "lido no disco" para a legenda');
   console.log('ok  GET /api/config e /api/hooks respondem sem expor segredos');
 
   var ws = await openWs(kid.port);
@@ -362,6 +426,20 @@ async function main() {
   var hasSub = demoSnap.sessions.some(function (s) { return s.helper === 'sub'; });
   var hasSup = demoSnap.sessions.some(function (s) { return s.helper === 'sup'; });
   assert.ok(hasSub && hasSup, 'snapshot de demonstracao deve incluir sub e sup');
+  // A demonstracao roda no iPad sem PC ligado, entao ela e a unica hora que alguem ve a
+  // plaquinha de cada agente antes de o agente existir de verdade na sala. varrida num
+  // ciclo inteiro (seis chats de 45 s), os quatro tem de aparecer ao menos uma vez.
+  var demo = require(path.join(ROOT, 'lib', 'demo'));
+  var comecaEm = Date.now();
+  demo.list(art, comecaEm, 0);            // marca o relogio do ciclo
+  var vistos = {};
+  for (var k = 0; k <= 280; k += 5) {
+    demo.list(art, comecaEm + k * 1000, 0).forEach(function (s) { vistos[s.agent] = 1; });
+  }
+  ['qoder', 'antigravity', 'claude', 'bionic'].forEach(function (agent) {
+    assert.ok(vistos[agent], 'lib/demo: nenhum chat de demonstracao e do ' + agent + ' no ciclo (' +
+      Object.keys(vistos).join(', ') + ')');
+  });
   await request(kid.port, 'POST', '/api/demo', { enabled: false });
 
   assert.deepStrictEqual(soundMod.KINDS, ['urgent', 'replied', 'error']);

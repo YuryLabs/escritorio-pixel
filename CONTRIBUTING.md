@@ -35,7 +35,7 @@ so a print never needs a second renderer.
 ## Verify before you open a PR
 
 ```bash
-node tools/check-all.js        # all eleven suites, non-zero exit on first failure
+node tools/check-all.js        # all twelve suites, non-zero exit on first failure
 node tools/check-all.js scene  # one suite
 ```
 
@@ -46,7 +46,7 @@ node tools/check-all.js scene  # one suite
 | `scene` | desk geometry, helper anchors, paint order, badges, traffic, balloons |
 | `sessions` / `room` | the agent-neutral session format and how desks are built |
 | `hook` | the hook answers immediately, posts state, never blocks an agent |
-| `antigravity` / `qoder` | the read-only readers |
+| `antigravity` / `qoder` / `bionic` | the read-only disk readers |
 | `server` / `live` | HTTP/WS surface and a floor assembled from real hook traffic |
 | `install` | the hook installer only touches its own marked entries |
 

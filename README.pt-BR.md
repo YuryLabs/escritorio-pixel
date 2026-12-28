@@ -9,7 +9,7 @@
 
 Um **estúdio em pixel art em tempo real onde seus agentes de IA ficam sentados nas mesas deles** — feito para rodar liso até num tablet de 2011.
 
-As sessões de **Qoder**, **Antigravity** e **Claude Code** deste PC viram personagens trabalhando em 12 mesas fixas: eles digitam, carregam um teclado até a mesa, ganham um `sub` ou um `sup` ao lado, levantam para pegar café, cochilam no sofá e erguem um balão quando precisam de você. O front inteiro é **ES5 puro num canvas** e o back inteiro são **módulos nativos do Node** — não tem nada para instalar.
+As sessões de **Qoder**, **Antigravity**, **Claude Code** e **Bionic** deste PC viram personagens trabalhando em 12 mesas fixas: eles digitam, carregam um teclado até a mesa, ganham um `sub` ou um `sup` ao lado, levantam para pegar café, cochilam no sofá e erguem um balão quando precisam de você. O front inteiro é **ES5 puro num canvas** e o back inteiro são **módulos nativos do Node** — não tem nada para instalar.
 
 ![O estúdio em 1024×768, a tela exata de um iPad 2](docs/preview.png)
 
@@ -21,7 +21,7 @@ As sessões de **Qoder**, **Antigravity** e **Claude Code** deste PC viram perso
 | :---: | :---: |
 | ![Dono sentado, sub digitando na quina, supervisor em pé na beira da mesa, cartão de side task no tampo](docs/mesa-viva.gif) | ![Balão âmbar "waiting for you" com a marca de alerta sobre o agente sentado](docs/alerta-espera.gif) |
 
-À esquerda: o dono atrás do monitor, o **sub** de perfil digitando no teclado que ele mesmo carregou, o **supervisor** em pé de braços cruzados na quina oeste da mesa e o cartão `SIDE / DESK` de uma janela lateral. À direita: o balão de estado fica âmbar com um `!` quando o chat precisa de você.
+À esquerda: o dono atrás do monitor, o **sub** de perfil digitando no teclado que ele mesmo carregou, o **supervisor** em pé de braços cruzados na quina oeste da mesa e o cartão `SIDE / TASK` de uma janela lateral. À direita: o balão de estado fica âmbar com um `!` quando o chat precisa de você.
 
 ---
 
@@ -31,17 +31,19 @@ As sessões de **Qoder**, **Antigravity** e **Claude Code** deste PC viram perso
 - **Nenhum `npm install`, nunca.** Só módulos nativos do Node: `node:sqlite`, `http`, `fs`, `zlib`, `crypto`, `os`, `path`.
 - **iPad 2 (iOS 9.3.5 / Safari 9) é alvo de primeira classe:** o front usa só ES5 — `var` e `function`, sem `let`/`const`, arrow, `class`, template literal ou `fetch` — e a regra é vigiada por `node tools/check-es5.js`, não por costume.
 - **Barato por construção:** cache de sprites montados, cadência adaptativa de quadros, `ETag` + `gzip` e reconexão automática (`ping`/`pong` + `bootId`/`assets`), então o tablet sobrevive a reinício do PC ou a tela que dormiu.
+- **Tela cheia no tablet:** a página é um web app da Tela de Início (`apple-mobile-web-app-capable`, `black-translucent`, `apple-touch-startup-image` escuro), então Compartilhar → Adicionar à Tela de Início abre a sala sem as barras do Safari nos 1024×768 exatos.
 
-### Três agentes, lidos do jeito que cada um guarda a verdade
-- **Qoder** — SQLite somente leitura (`chat_sessions`) mais **10 eventos de hook**; as janelas laterais saem do chão pelo próprio schema (`side_chat_closed_at` / estado de ciclo de vida).
+### Quatro agentes, lidos do jeito que cada um guarda a verdade
+- **Qoder** — SQLite somente leitura (`chat_sessions`) mais **10 eventos de hook**; a janela lateral é reconhecida pelo próprio schema (`session_kind = 'sideChat'`, consultado na hora em que a mesa nasce — ela já entra carregando o cartão). Quais abas laterais estão **abertas** vem do mapa de abas do Session Storage do app (`scanTabs`), não do banco; `sideQuietMin` (padrão 3, no `/config`) é a rede de segurança.
 - **Antigravity** — `annotations/*.pbtxt` locais, mtimes de `.system_generated` e tarefas abertas, mais **4 eventos de hook**.
 - **Claude Code** — **9 eventos de hook**.
+- **Bionic** (o app de agente da LM Studio) — **nenhum hook**, medido no app 1.2.7: `lib/bionic.js` lê o `ng-sessions.sqlite` de cada projeto, somente leitura, a cada 2 s, então a mesa segue exatamente as linhas que o app escreve — turno fechado, chat não lido, título automático. Filho transitório é ajuda na mesa: `contextCompaction` chega como `sub`, `shellApprovalReviewer` como `sup`.
 - O hook responde `{}` no stdout na hora e faz `POST` com timeout de 100 ms: **o escritório nunca trava o turno de um agente**.
 
 ### Uma sala de estúdio, não uma lista de status
 - **12 mesas fixas em 2 ilhas (4×3)**, cada uma numerada de `1` a `12` na traseira do monitor numa fonte 5×7 desenhada à mão; o personagem principal também leva o número da mesa no peito quando sai dela.
 - **Subagente (`sub`) e supervisor (`sup`) na mesma mesa ao mesmo tempo.** O sub chega carregando banquinho e teclado, senta na quina e digita com as duas mãos; o supervisor fica em pé de braços cruzados na beira da mesa, acena devagar e lê "vigiando", não "trabalhando". Contagens como `sub x3` somam por tipo.
-- **Janela lateral ganha um cartão `SIDE / DESK`** dobrado em pé no tampo, carregado na mão na entrada e na saída.
+- **Janela lateral ganha um cartão `SIDE / TASK`** dobrado em pé no tampo, carregado na mão na entrada e na saída.
 - **Balões de estado** (`working`, `thinking`, `esperando você`, `error`, `attention`, `sleeping`…) em três idiomas, com a marca âmbar de alerta quando o chat precisa de você.
 - **Vida ociosa que respeita a geometria:** máquina de café, bebedouro, janela, sofá com três lugares reservados, estante, cabideiro — ninguém senta no colo de ninguém e ninguém atravessa mesa; as regras de trânsito são medidas, não olhadas.
 - **Relógio de parede real, brilho de monitor por agente e pilha de tokens voando** (`tokenPop`) que cresce com a sessão.
@@ -68,8 +70,10 @@ flowchart LR
   H -->|"POST /state ≤ 8 KB, 100 ms"| S[server.js]
   Q -.->|SQLite somente leitura| R1[lib/qoder.js]
   A -.->|anotações + tarefas| R2[lib/antigravity.js]
+  B[Bionic] -.->|"SQLite somente leitura, a cada 2 s"| R3[lib/bionic.js]
   R1 --> S
   R2 --> S
+  R3 --> S
   S --> RM[lib/room.js<br/>12 mesas]
   RM -->|snapshot por WebSocket| P[public/js/office.js]
   P --> SC[scene.js + compose.js<br/>canvas ES5]
@@ -105,10 +109,10 @@ No Windows, `powershell -ExecutionPolicy Bypass -File tools/install-startup.ps1`
 
 ## Verificação
 
-Onze suítes sem dependência, sem rede e sem banco de exemplo:
+Doze suítes sem dependência, sem rede, e todo banco que elas leem é criado dentro de `os.tmpdir()`:
 
 ```bash
-for c in es5 config scene sessions room hook antigravity qoder server live install; do node "tools/check-$c.js"; done
+for c in es5 config scene sessions room hook antigravity qoder bionic server live install; do node "tools/check-$c.js"; done
 ```
 
 | Suíte | O que ela prende |
@@ -117,7 +121,7 @@ for c in es5 config scene sessions room hook antigravity qoder server live insta
 | `scene` | geometria das mesas, âncoras dos helpers, ordem de pintura, crachás, trânsito e tradução dos balões |
 | `room` / `sessions` | as mesas saem dos avisos e do disco, e o formato da sessão continua neutro entre agentes |
 | `hook` | o hook responde na hora, manda o aviso e nunca bloqueia o agente |
-| `qoder` / `antigravity` | os leitores somente leitura, incluindo side chat e subtarefa |
+| `qoder` / `antigravity` / `bionic` | os leitores somente leitura, incluindo side chat, subtarefa e filho transitório |
 | `server` / `live` | a superfície HTTP/WS e a sala se montando com tráfego real de hook |
 | `install` | o instalador só mexe nas entradas dele (roda inteiro em `os.tmpdir()`) |
 
@@ -138,12 +142,12 @@ A arte é recompilada com `node tools/build-art.js`; um retrato da sala inteira 
 
 ```
 server.js              HTTP + WebSocket + tick
-lib/                   leitores (qoder, antigravity), room, sessions, agents, config, ws-server
+lib/                   leitores (qoder, antigravity, bionic), room, sessions, agents, config, ws-server
 public/js/             front ES5: scene, compose, view, office, página de config
 public/office-art.json atlas de sprites compilado (pack + arte/)
 arte/                  sprites autorados para este projeto
 hooks/                 o único script que Qoder / Antigravity / Claude Code chamam
-tools/                 build-art, preview, install-hooks e as 11 suítes check-*
+tools/                 build-art, preview, install-hooks e as 12 suítes check-*
 docs/                  prints, GIFs e o histórico de medições
 ```
 

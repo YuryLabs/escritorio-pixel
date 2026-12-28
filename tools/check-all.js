@@ -7,7 +7,7 @@ var spawnSync = require('child_process').spawnSync;
 var path = require('path');
 
 var CHECKS = ['es5', 'config', 'scene', 'sessions', 'room', 'hook',
-  'antigravity', 'qoder', 'server', 'live', 'install'];
+  'antigravity', 'qoder', 'bionic', 'server', 'live', 'install'];
 
 var only = process.argv.slice(2);
 var lista = only.length ? CHECKS.filter(function (c) { return only.indexOf(c) >= 0; }) : CHECKS;

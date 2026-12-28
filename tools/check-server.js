@@ -40,6 +40,12 @@ var AG_LIVE = 'a1b2c3d4-1111-4222-8333-aaaabbbbcccc';
 var AG_OLD = 'a1b2c3d4-2222-4333-8444-ddddeeeeffff';
 var AG_GONE = 'a1b2c3d4-3333-4444-8555-ffff00001111';
 
+// ids de conversa do Bionic de mentira (o que importa e o sufixo depois de 'bionic:').
+var BI_LIVE = 'bi-viva';
+var BI_KEEP = 'bi-keep';
+var BI_KID = 'bi-filha';
+var BI_NEW = 'bi-nova';
+
 var dirs = [];
 var kids = [];
 var cases = 0;
@@ -301,6 +307,70 @@ function fakeAntigravity(home, uuid, ms, title) {
     'title:"' + title + '"\n');
 }
 
+// O banco do Bionic de mentira: um projeto com nome (projects/<pasta>/project.json)
+// e só as colunas que o leitor consulta, com os mesmos nomes do schema real. As
+// entradas da conversa viram uma cadeia ligada pelo `previous_id` e a ultima e a
+// cabeca commitada — e dela que o leitor deriva o estado. Devolve o caminho do
+// banco para o caso mexer depois (o app escreve enquanto a gente so le).
+function fakeBionic(home, folder, rows) {
+  var dir = path.join(home, '.lmstudio', 'apps', 'bionic', 'projects', folder);
+  fs.mkdirSync(path.join(dir, '.internal'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'project.json'), JSON.stringify({ name: folder }), 'utf8');
+  var file = path.join(dir, '.internal', 'ng-sessions.sqlite');
+  var db = new sqlite.DatabaseSync(file);
+  db.exec('create table sessions (session_id text primary key, session_name text,' +
+    ' suggested_session_name text, is_transient integer default 0, parent_session_id text,' +
+    ' has_unread integer default 0, updated_timestamp integer,' +
+    ' committed_head_entry_id text, positions_head_entry_id text, session_json text)');
+  db.exec('create table chat_entries (id text primary key, previous_id text, entry_json text)');
+  rows.forEach(function (row) { bionicPut(db, row); });
+  db.close();
+  return file;
+}
+
+function bionicChain(db, prefix, entries) {
+  var prev = null;
+  var last = '';
+  for (var i = 0; i < entries.length; i++) {
+    var id = prefix + '-e' + i;
+    var entry = { type: entries[i].type, previousId: prev, createdTimestamp: entries[i].at };
+    if (entries[i].role) {
+      entry.message = {
+        role: entries[i].role,
+        parts: entries[i].parts.map(function (type) { return { type: type }; })
+      };
+    }
+    db.prepare('insert into chat_entries (id, previous_id, entry_json) values (?, ?, ?)')
+      .run(id, prev, JSON.stringify(entry));
+    prev = id;
+    last = id;
+  }
+  return last;
+}
+
+function bionicPut(db, row) {
+  var head = row.entries ? bionicChain(db, row.sid, row.entries) : null;
+  db.prepare('insert or replace into sessions (session_id, session_name,' +
+    ' suggested_session_name, is_transient, parent_session_id, has_unread,' +
+    ' updated_timestamp, committed_head_entry_id, positions_head_entry_id, session_json)' +
+    ' values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(row.sid, null, row.suggested === undefined ? null : row.suggested,
+      row.transient ? 1 : 0, row.parent === undefined ? null : row.parent,
+      row.unread ? 1 : 0, row.ts, head, head,
+      JSON.stringify(row.json || {}));
+}
+
+// Uma escrita do app no banco ja aberto do servidor: conexao separada, abre, mexe,
+// fecha. E isto que faz o `data_version` da conexao do leitor avancar.
+function bionicEdit(file, fn) {
+  var db = new sqlite.DatabaseSync(file);
+  try {
+    fn(db);
+  } finally {
+    db.close();
+  }
+}
+
 // ------------------------------------------------------------- corpos de aviso
 
 // Do mesmo formato que hooks/escritorio-hook.js manda ao escritorio.
@@ -360,6 +430,29 @@ async function main() {
   ]);
   fakeAntigravity(home, AG_LIVE, NOW, 'Chat AG vivo');
   fakeAntigravity(home, AG_OLD, OLD, 'Chat AG velho');
+
+  // O Bionic de mentira: uma conversa com a ferramenta rodando (a cabeca e uma
+  // mensagem do assistente terminando em toolCallRequest), uma quieta ja vista
+  // (cabeca = turnSummary) e a filha de compactacao da primeira, que e ajuda na
+  // mesa do pai e nunca mesa propria.
+  var biFile = fakeBionic(home, 'ArtCraft', [
+    {
+      sid: BI_LIVE, suggested: 'Reserva em pixel art', ts: NOW - MIN,
+      entries: [
+        { type: 'message', role: 'user', parts: ['text'], at: NOW - 40000 },
+        { type: 'message', role: 'assistant', parts: ['toolCallRequest'], at: NOW - 2000 }
+      ]
+    },
+    {
+      sid: BI_KEEP, suggested: 'Cartaz da reserva', ts: NOW - 90000,
+      entries: [{ type: 'turnSummary', at: NOW - 95000 }]
+    },
+    {
+      sid: BI_KID, transient: true, parent: BI_LIVE, ts: NOW - 30000,
+      json: { subSessionType: 'contextCompaction' },
+      entries: [{ type: 'turnSummary', at: NOW - 30000 }]
+    }
+  ]);
 
   // ------------------------------------------------- servidor de teste (--test)
   var t = await start('test', ['--test'], { ESCRITORIO_STATE: testState, ESCRITORIO_HOME: home });
@@ -520,13 +613,20 @@ async function main() {
   var seeded = await poll(function () { return readState(realState); }, 15000);
   assert.ok(seeded, 'arranque: nenhum arquivo de estado em 15 s');
   var ids = seeded.map(function (deskRow) { return deskRow.id; }).sort();
-  assert.deepStrictEqual(ids, ['antigravity:' + AG_LIVE, 'qoder:viva'].sort(),
+  assert.deepStrictEqual(ids, ['antigravity:' + AG_LIVE, 'qoder:viva',
+    'bionic:' + BI_LIVE, 'bionic:' + BI_KEEP].sort(),
     'arranque: as mesas erradas voltaram: ' + JSON.stringify(seeded));
   var viva = desk(seeded, 'qoder:viva');
   var agviva = desk(seeded, 'antigravity:' + AG_LIVE);
   assert.strictEqual(viva.label, 'Conversa viva', 'arranque: o nome do Qoder nao veio');
   assert.strictEqual(viva.folder, 'viva', 'arranque: a pasta do Qoder nao veio');
   assert.strictEqual(agviva.label, 'Chat AG vivo', 'arranque: o nome do Antigravity nao veio');
+  // A mesa do Bionic vem do banco do app no arranque: nome do projeto e titulo da
+  // conversa. Pilha e tempo nao se aferem aqui: o primeiro tick pode drenar a
+  // virada antes da primeira escrita no arquivo.
+  var biviva = desk(seeded, 'bionic:' + BI_LIVE);
+  assert.strictEqual(biviva.label, 'Reserva em pixel art', 'arranque: o nome do Bionic nao veio');
+  assert.strictEqual(biviva.folder, 'ArtCraft', 'arranque: o projeto do Bionic nao veio');
   assert.strictEqual(viva.tokens, 0, 'arranque: mesa semeada ja com pilha');
   assert.ok(viva.updatedAt > NOW - 5 * MIN && viva.updatedAt <= NOW,
     'arranque: o updatedAt nao veio do disco (' + viva.updatedAt + ')');
@@ -536,29 +636,89 @@ async function main() {
   console.log('    arranque (banco + pastas de mentira): ' + boot[1]);
   ok('arranque: recent(30 min) semeia nome e tempo do leitor, deixa velho/apagado fora');
 
+  // ---------------------------------------------------------------- o Bionic
+  // O Bionic nao tem hook nenhum: a mesa so existe porque o servidor consulta o
+  // banco do app e empilha na sala o que mudou. A conversa com a ferramenta
+  // rodando soma 1 na pilha e ganha o tempo da virada — o arranque so conhecia o
+  // updated_timestamp dela, que e mais velho — e a filha de compactacao nunca
+  // vira mesa.
+
+  var biDesk = await poll(function () {
+    var d = desk(readState(realState), 'bionic:' + BI_LIVE);
+    return d && d.tokens >= 1 ? d : null;
+  }, 15000);
+  assert.ok(biDesk, 'bionic: a virada no banco nunca chegou na sala');
+  assert.strictEqual(biDesk.tokens, 1, 'bionic: a ferramenta rodando virou ' + biDesk.tokens);
+  assert.strictEqual(biDesk.updatedAt, NOW - 2000,
+    'bionic: o tempo da mesa nao e o da virada (' + biDesk.updatedAt + ')');
+  assert.strictEqual(biDesk.agent, 'bionic', 'bionic: o agente gravado');
+  assert.strictEqual(biDesk.label, 'Reserva em pixel art',
+    'bionic: a placa nao usou o titulo do banco (' + biDesk.label + ')');
+  assert.strictEqual(biDesk.folder, 'ArtCraft', 'bionic: a pasta do projeto nao veio');
+  assert.ok(!desk(readState(realState), 'bionic:' + BI_KID),
+    'bionic: a conversa transitoria virou mesa');
+  assert.ok(desk(readState(realState), 'bionic:' + BI_KEEP),
+    'bionic: a conversa quieta saiu da sala');
+  ok('bionic: o tick drena o banco e empilha a virada (pilha 1, tempo da cabeca)');
+
+  // Conversa que nasceu depois do arranque entra sem reiniciar nada.
+  bionicEdit(biFile, function (db) {
+    bionicPut(db, {
+      sid: BI_NEW, suggested: 'Logo da casa', ts: Date.now(),
+      entries: [{ type: 'message', role: 'user', parts: ['text'], at: Date.now() }]
+    });
+  });
+  var biNew = await poll(function () { return desk(readState(realState), 'bionic:' + BI_NEW); },
+    15000);
+  assert.ok(biNew, 'bionic: conversa escrita depois do arranque nao entrou na sala');
+  assert.strictEqual(biNew.label, 'Logo da casa', 'bionic: o nome da conversa nova');
+  ok('bionic: conversa criada depois do arranque entra na sala no tick seguinte');
+
+  // Apagadas do banco as duas linhas (fica a quieta, senao a passada boa sem
+  // conversa nenhuma e suspeita e nao tira mesa): as mesas saem.
+  bionicEdit(biFile, function (db) {
+    var del = db.prepare('delete from sessions where session_id = ?');
+    del.run(BI_LIVE);
+    del.run(BI_KID);
+    del.run(BI_NEW);
+  });
+  var biGone = await poll(function () {
+    var list = readState(realState);
+    if (!list) return null;
+    if (desk(list, 'bionic:' + BI_LIVE) || desk(list, 'bionic:' + BI_NEW)) return null;
+    return list;
+  }, 15000);
+  assert.ok(biGone, 'bionic: a linha apagada do banco continuou na sala');
+  assert.ok(desk(biGone, 'bionic:' + BI_KEEP), 'bionic: a conversa quieta saiu junto');
+  ok('bionic: linha apagada no banco -> a mesa sai da sala e a que fica fica');
+
   // Cinco avisos de trabalho para a mesma mesa: a pilha cresce ate 5, e a placa
-  // fica com a pasta da conversa (o banco de mentira nao conhece esta mesa).
+  // fica com a pasta da conversa (o banco de mentira nao conhece esta mesa). A mesa
+  // e do Claude Code — o unico agente sem leitor de banco, entao ela so existe no
+  // arquivo de estado e nao ha graca de consulta nenhuma para tira-la da sala (uma
+  // mesa do Qoder que o banco nao conhece sai depois de uma passada boa).
   for (var n = 0; n < 5; n++) {
-    var rn = await postState(a, body({ id: 'qoder:pilha', cwd: 'C:\\trabalho\\pilha' }));
+    var rn = await postState(a, body({ agent: 'claude', id: 'claude:pilha', cwd: 'C:\\trabalho\\pilha' }));
     assert.strictEqual(rn.text, '{"ok":true}', 'pilha: aviso ' + n + ' -> ' + rn.text);
     await delay(40);
   }
-  await postState(a, body({ id: 'qoder:pilha', state: 'idle', event: 'Stop',
+  await postState(a, body({ agent: 'claude', id: 'claude:pilha', state: 'idle', event: 'Stop',
     cwd: 'C:\\trabalho\\pilha' }));
-  var grown = await poll(function () { return desk(readState(realState), 'qoder:pilha'); }, 15000);
+  var grown = await poll(function () { return desk(readState(realState), 'claude:pilha'); }, 15000);
   assert.ok(grown, 'pilha: a mesa nova nunca chegou ao arquivo de estado');
   assert.strictEqual(grown.tokens, 5, 'pilha: cinco avisos working viraram ' + grown.tokens);
   assert.strictEqual(grown.label, 'pilha', 'pilha: a placa nao ficou com a pasta');
-  assert.strictEqual(grown.agent, 'qoder', 'pilha: o agente do aviso');
+  assert.strictEqual(grown.agent, 'claude', 'pilha: o agente do aviso');
   ok('pilha: 5 avisos de trabalho -> tokens 5 gravados, e o Stop nao soma');
 
   var broken = await postState(a, '{"agent": "qoder", "id": ');
   assert.strictEqual(broken.text, '{"ok":false}', 'pilha: JSON quebrado respondeu ' + broken.text);
   await delay(2600);
-  var afterBroken = desk(readState(realState), 'qoder:pilha');
+  var afterBroken = desk(readState(realState), 'claude:pilha');
   assert.ok(afterBroken && afterBroken.tokens === 5,
     'pilha: o JSON quebrado mudou a sala gravada: ' + JSON.stringify(afterBroken));
   ok('pilha: JSON quebrado nao mexe no estado gravado');
+
 
   // A conversa que o leitor nao tem mais sai da sala no tick: a pasta do
   // Antigravity sumiu do disco.
@@ -582,10 +742,10 @@ async function main() {
   var back = await poll(function () {
     var list = readState(realState);
     if (!list) return null;
-    return desk(list, 'qoder:pilha') && !desk(list, 'antigravity:' + AG_GONE) ? list : null;
+    return desk(list, 'claude:pilha') && !desk(list, 'antigravity:' + AG_GONE) ? list : null;
   }, 20000);
   assert.ok(back, 'reinicio: a pilha nao voltou do arquivo de estado em 20 s');
-  var pile = desk(back, 'qoder:pilha');
+  var pile = desk(back, 'claude:pilha');
   assert.strictEqual(pile.tokens, 5, 'reinicio: a pilha voltou com ' + pile.tokens);
   assert.strictEqual(pile.label, 'pilha', 'reinicio: o nome voltou (' + pile.label + ')');
   assert.strictEqual(pile.updatedAt, grown.updatedAt,

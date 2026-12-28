@@ -2,7 +2,8 @@
 'use strict';
 
 // Gerador deterministico dos icones em pixel art (zero dependencias externas).
-// Gera: public/favicon.svg, public/favicon.ico e public/apple-touch-icon.png
+// Gera: public/favicon.svg, public/favicon.ico, public/apple-touch-icon.png e os
+// dois apple-touch-startup-image (o fundo do arranque em tela cheia).
 
 var fs = require('fs');
 var path = require('path');
@@ -143,6 +144,31 @@ function renderGridRgba(size, scale, margin, bgHex) {
   return buf;
 }
 
+function renderStartRgba(width, height, scale, bgHex) {
+  var buf = Buffer.alloc(width * height * 4);
+  var bg = hexToRgba(bgHex);
+  var art = 16 * scale;
+  var mx = Math.floor((width - art) / 2);
+  var my = Math.floor((height - art) / 2);
+  for (var py = 0; py < height; py++) {
+    for (var px = 0; px < width; px++) {
+      var rgba = bg;
+      var gx = Math.floor((px - mx) / scale);
+      var gy = Math.floor((py - my) / scale);
+      if (px >= mx && py >= my && gx >= 0 && gx < 16 && gy >= 0 && gy < 16) {
+        var c = PALETTE[GRID[gy].charAt(gx)];
+        if (c) rgba = hexToRgba(c);
+      }
+      var off = (py * width + px) * 4;
+      buf[off] = rgba[0];
+      buf[off + 1] = rgba[1];
+      buf[off + 2] = rgba[2];
+      buf[off + 3] = rgba[3];
+    }
+  }
+  return buf;
+}
+
 function buildIco(png32) {
   var header = Buffer.from([0, 0, 1, 0, 1, 0]);
   var entry = Buffer.alloc(16);
@@ -169,7 +195,17 @@ fs.writeFileSync(icoPath, buildIco(png32));
 var png180 = encodePng(180, 180, renderGridRgba(180, 9, 18, '#1a1b26'));
 fs.writeFileSync(applePath, png180);
 
+// Fundo do arranque do web app em tela cheia: sem estas imagens o iOS mostra um
+// retrato da ultima abertura (branco na primeira), e um flash de branco numa sala
+// escura e justamente o que o painel evita.
+var startLand = path.join(PUBLIC, 'start-1024x768.png');
+var startPort = path.join(PUBLIC, 'start-768x1024.png');
+fs.writeFileSync(startLand, encodePng(1024, 768, renderStartRgba(1024, 768, 12, '#24283b')));
+fs.writeFileSync(startPort, encodePng(768, 1024, renderStartRgba(768, 1024, 12, '#24283b')));
+
 console.log('Icones gerados:');
 console.log('  ' + svgPath);
 console.log('  ' + icoPath);
 console.log('  ' + applePath);
+console.log('  ' + startLand);
+console.log('  ' + startPort);

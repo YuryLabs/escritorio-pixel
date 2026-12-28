@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         node: ['24', '26']
-    name: eleven suites (Node ${{ matrix.node }})
+    name: twelve suites (Node ${{ matrix.node }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,7 +31,7 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: ES5 purity of public/js
         run: node tools/check-es5.js
-      - name: eleven suites
+      - name: twelve suites
         run: node tools/check-all.js
       # Toda suite roda em os.tmpdir() e porta livre: se sobrou arquivo rastreado
       # no working tree, algum check escreveu no repositorio.

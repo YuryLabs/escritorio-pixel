@@ -9,7 +9,7 @@
 
 A real-time **pixel-art studio where your AI coding agents sit at their desks** — and it is built to run, smoothly, on a 2011 tablet.
 
-**Qoder**, **Antigravity** and **Claude Code** sessions on this PC appear as characters working at 12 fixed desks: they type, carry a keyboard to the table, get a `sub` or a `sup` beside them, stand up to grab coffee, fall asleep on the sofa, and put up a balloon when they need you. The whole front end is **pure ES5 on a canvas** and the whole back end is **native Node modules** — there is nothing to install.
+**Qoder**, **Antigravity**, **Claude Code** and **Bionic** sessions on this PC appear as characters working at 12 fixed desks: they type, carry a keyboard to the table, get a `sub` or a `sup` beside them, stand up to grab coffee, fall asleep on the sofa, and put up a balloon when they need you. The whole front end is **pure ES5 on a canvas** and the whole back end is **native Node modules** — there is nothing to install.
 
 ![The studio at 1024×768, the exact screen of an iPad 2](docs/preview.png)
 
@@ -21,7 +21,7 @@ A real-time **pixel-art studio where your AI coding agents sit at their desks** 
 | :---: | :---: |
 | ![Owner seated, sub typing on the corner, supervisor standing at the desk edge, side-task card on the table](docs/mesa-viva.gif) | ![Amber "waiting for you" balloon with the alert mark over the seated agent](docs/alerta-espera.gif) |
 
-Left: the owner behind the monitor, the **sub** in profile typing on the keyboard it carried in, the **supervisor** standing arms-crossed at the west corner, and the `SIDE / DESK` card of a side chat. Right: the state balloon turns amber with an `!` when the chat needs you.
+Left: the owner behind the monitor, the **sub** in profile typing on the keyboard it carried in, the **supervisor** standing arms-crossed at the west corner, and the `SIDE / TASK` card of a side chat. Right: the state balloon turns amber with an `!` when the chat needs you.
 
 ---
 
@@ -31,17 +31,19 @@ Left: the owner behind the monitor, the **sub** in profile typing on the keyboar
 - **No `npm install`, ever.** Only native Node modules: `node:sqlite`, `http`, `fs`, `zlib`, `crypto`, `os`, `path`.
 - **iPad 2 (iOS 9.3.5 / Safari 9) is a first-class target:** the front end is ES5 only — `var` and `function`, no `let`/`const`, arrow, `class`, template literal or `fetch` — and the rule is enforced by `node tools/check-es5.js`, not by convention.
 - **Cheap by design:** sprite baking cache, adaptive frame pacing, `ETag` + `gzip`, and automatic reconnection (`ping`/`pong` + `bootId`/`assets`) so the tablet survives a PC reboot or the screen sleeping.
+- **Full screen on the tablet:** the page is a Home Screen web app (`apple-mobile-web-app-capable`, `black-translucent`, dark `apple-touch-startup-image`), so Share -> Add to Home Screen opens the room with no Safari bars at exactly 1024x768.
 
-### Three agents, read the way each one stores truth
-- **Qoder** — read-only SQLite (`chat_sessions`) plus **10 hook events**; side chats are detected from the schema itself (`side_chat_closed_at` / lifecycle state), so a closed window really leaves the floor.
+### Four agents, read the way each one stores truth
+- **Qoder** — read-only SQLite (`chat_sessions`) plus **10 hook events**; a side chat is recognized from the schema (`session_kind = 'sideChat'`, queried the instant the desk is born, so it walks in carrying its card). Which side tabs are open comes from the app's own Session Storage tab map (`scanTabs`), not from the database, so closing the tab empties the desk; `sideQuietMin` (default 3, in `/config`) is the safety net.
 - **Antigravity** — local `annotations/*.pbtxt`, `.system_generated` mtimes and open tasks, plus **4 hook events**.
 - **Claude Code** — **9 hook events**.
+- **Bionic** (the LM Studio agent app) — **no hook at all**, measured on app 1.2.7: `lib/bionic.js` reads each project's `ng-sessions.sqlite` read-only every 2 s, so a desk follows exactly the rows the app writes: a finished turn, an unread chat, an auto title. A transient child shows up as desk help: `contextCompaction` arrives as a `sub`, `shellApprovalReviewer` as a `sup`.
 - Hooks answer `{}` on stdout immediately and `POST` with a 100 ms timeout, so **the office can never stall an agent turn**.
 
 ### A studio floor, not a status list
 - **12 fixed desks in 2 islands (4×3)**, each numbered `1..12` on the back of its monitor in a hand-built 5×7 pixel font; the main character also wears its desk number on the chest when it walks away from the table.
 - **Subagents (`sub`) and supervisors (`sup`) on the same desk at the same time.** The sub arrives carrying a stool and a keyboard, sits on the corner and types with both hands; the supervisor stands arms-crossed at the desk edge, nods slowly and reads as *watching*, not working. Counts like `sub x3` stack per kind.
-- **Side chats get a folded `SIDE / DESK` card** on the table, carried in and out by hand.
+- **Side chats get a folded `SIDE / TASK` card** on the table, carried in and out by hand.
 - **State balloons** (`working`, `thinking`, `waiting for you`, `error`, `attention`, `sleeping`…) in three languages, with the amber alert mark when the chat needs you.
 - **Idle life that respects geometry:** coffee machine, water cooler, window gazebo, sofa with three reserved seats, bookshelf, coat rack — nobody sits on a lap, nobody walks through a desk, and the traffic rules are measured, not eyeballed.
 - **Real wall clock, per-agent monitor glow, flying token stack** (`tokenPop`) that grows with the session.
@@ -68,8 +70,10 @@ flowchart LR
   H -->|"POST /state ≤ 8 KB, 100 ms"| S[server.js]
   Q -.->|read-only SQLite| R1[lib/qoder.js]
   A -.->|annotations + tasks| R2[lib/antigravity.js]
+  B[Bionic] -.->|"read-only SQLite, every 2 s"| R3[lib/bionic.js]
   R1 --> S
   R2 --> S
+  R3 --> S
   S --> RM[lib/room.js<br/>12 desks]
   RM -->|WebSocket snapshot| P[public/js/office.js]
   P --> SC[scene.js + compose.js<br/>ES5 canvas]
@@ -105,12 +109,12 @@ On Windows, `powershell -ExecutionPolicy Bypass -File tools/install-startup.ps1`
 
 ## Verification
 
-Eleven zero-dependency suites, no network and no fixture database:
+Twelve zero-dependency suites, no network, and every database they read is built inside `os.tmpdir()`:
 
 ```bash
 node tools/check-all.js     # every suite, non-zero exit on the first failure
 node tools/check-all.js scene   # or run one: es5 config scene sessions room hook
-                              # antigravity qoder server live install
+                              # antigravity qoder bionic server live install
 ```
 
 `.github/workflows/verify.yml` runs exactly that on a Windows runner with Node 24 and 26, and
@@ -122,7 +126,7 @@ fails if any suite writes inside the repository.
 | `scene` | desk geometry, helper anchors, paint order, badge placement, traffic, balloon translations |
 | `room` / `sessions` | desks are built from notices and disk, and the session format stays agent-neutral |
 | `hook` | the hook answers instantly, posts state and never blocks an agent |
-| `qoder` / `antigravity` | the read-only readers, including side-chat and subtask detection |
+| `qoder` / `antigravity` / `bionic` | the read-only readers, including side-chat, subtask and transient-child detection |
 | `server` / `live` | the HTTP/WS surface and the floor assembling itself from real hook traffic |
 | `install` | the hook installer only ever touches its own entries (runs entirely in `os.tmpdir()`) |
 
@@ -143,12 +147,12 @@ Static art is rebuilt with `node tools/build-art.js`; a still of the whole room 
 
 ```
 server.js              HTTP + WebSocket + tick
-lib/                   readers (qoder, antigravity), room, sessions, agents, config, ws-server
+lib/                   readers (qoder, antigravity, bionic), room, sessions, agents, config, ws-server
 public/js/             ES5 front end: scene, compose, view, office, config page
 public/office-art.json compiled sprite atlas (pack + arte/)
 arte/                  sprites authored for this project
 hooks/                 the one script Qoder / Antigravity / Claude Code call
-tools/                 build-art, preview, install-hooks and the 11 check-* suites
+tools/                 build-art, preview, install-hooks and the 12 check-* suites
 .github/               CI workflow and issue / pull-request templates
 docs/                  screenshots, GIFs and the measurement history
 ```

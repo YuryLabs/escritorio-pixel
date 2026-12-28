@@ -10,6 +10,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Escritório">
+<!-- Tela cheia no iPad: o icone da Tela de Início abre em modo standalone (sem a
+     barra de endereço nem a barra de botoes) e o black-translucent acima entrega os
+     1024 x 768 exatos da sala. Sem estas imagens o iOS usa um retrato da ultima
+     abertura - branco na primeira. -->
+<link rel="apple-touch-startup-image" media="screen and (device-width: 1024px) and (device-height: 768px) and (orientation: landscape)" href="/start-1024x768.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 768px) and (device-height: 1024px) and (orientation: portrait)" href="/start-768x1024.png">
 <style>
   html, body {
     margin: 0;

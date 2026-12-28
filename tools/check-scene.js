@@ -1754,7 +1754,7 @@ function assertLegJoin(legs, body, label) {
     var board = require(path.join(ROOT, 'tools', 'lib', 'board'));
     var medir = new board.Target(1, 1, 1);
     var DESK_XS = [132, 222, 326, 416];
-    ['qoder', 'antigravity', 'claude'].forEach(function (agent) {
+    ['qoder', 'antigravity', 'claude', 'bionic'].forEach(function (agent) {
       var p = capture();
       p.measure = function (str, size) { return medir.measure(str, size); };
       base.plate(p, 132 + 28, 112 + 15, agent);
@@ -1775,8 +1775,64 @@ function assertLegJoin(legs, body, label) {
         'mesa ' + (k + 1) + ': o cracha (' + (r.x - dx) + '..' + (r.x + r.w - dx) + ',' +
         (r.y - dy) + '..' + (r.y + r.h - dy) + ') sai da traseira do monitor');
     }
-    console.log('ok  cracha na traseira do monitor: longe da plaquinha do nome dos tres ' +
+    console.log('ok  cracha na traseira do monitor: longe da plaquinha do nome dos quatro ' +
       'agentes e dentro da mesa');
+  })();
+
+  // Cada agente tem de ter a propria cor na sala: a plaquinha da mesa e o brilho do
+  // monitor sao as unicas coisas que dizem, sem ler texto nenhum, de quem e o chat. Sem
+  // cor no mapa a plaquinha cai no fallback do tema (a mesma cor do nome da mesa) e o
+  // brilho cai na cor do Qoder, entao o quarto agente entra na sala invisivel.
+  (function () {
+    var board = require(path.join(ROOT, 'tools', 'lib', 'board'));
+    var medir = new board.Target(1, 1, 1);
+    var cena = new Scene(art);
+    var AGENTES = ['qoder', 'antigravity', 'claude', 'bionic'];
+
+    function corDaPlaca(agent) {
+      var tinta = null;
+      var t = {
+        rect: function () {},
+        text: function (cx, top, str, color) { tinta = color; },
+        measure: function (str, size) { return medir.measure(str, size); }
+      };
+      cena.plate(t, 200, 120, agent);
+      assert.ok(tinta, 'plaquinha de ' + agent + ': nenhuma cor pintada');
+      return tinta;
+    }
+
+    function corDoBrilho(agent) {
+      var visto = [];
+      var t = {
+        rect: function (x, y, w, h, color) { visto.push(color); },
+        grid: function () {}, layer: function (key, w, h, d) { d(this); },
+        text: function () {}, speckle: function () {},
+        measure: function (str, size) { return medir.measure(str, size); }
+      };
+      cena.screenGlow(t, { glow: 1, seed: 7, desk: 0, session: { agent: agent } }, T0);
+      assert.ok(visto.length > 0, 'brilho de ' + agent + ': nenhuma faixa do monitor pintada');
+      return visto[0];
+    }
+
+    var cores = {};
+    AGENTES.forEach(function (agent) {
+      var placa = corDaPlaca(agent);
+      assert.ok(/^#[0-9a-f]{6}$/i.test(placa),
+        agent + ': a cor da plaquinha nao e um hex de seis: ' + placa);
+      assert.strictEqual(placa, corDoBrilho(agent),
+        agent + ': a plaquinha (' + placa + ') e o brilho do monitor nao combinam');
+      cores[agent] = placa;
+    });
+    for (var a = 0; a < AGENTES.length; a++) {
+      for (var b = a + 1; b < AGENTES.length; b++) {
+        assert.notStrictEqual(cores[AGENTES[a]], cores[AGENTES[b]],
+          AGENTES[a] + ' e ' + AGENTES[b] + ': os dois agentes tem a mesma cor');
+      }
+    }
+    assert.notStrictEqual(cores.bionic, cena.theme.label,
+      'bionic: sem cor no mapa a plaquinha cai no fallback do tema e some na sala');
+    console.log('ok  quatro agentes com cor propria: plaquinha e brilho na mesma cor, ' +
+      'todas diferentes entre si');
   })();
 
   function run(count, frames, state) {
@@ -1924,21 +1980,32 @@ function assertLegJoin(legs, body, label) {
 })();
 
 // 14. Prisma de SIDE. A janela lateral (side task) do Qoder ganha um cartao dobrado em
-// pe no tampo, escrito SIDE / DESK, que o boneco carrega na mao ao entrar e ao sair —
+// pe no tampo, escrito SIDE / TASK, que o boneco carrega na mao ao entrar e ao sair —
 // fechar a janela tira a mesa da sala, entao o prisma vai embora com ele. A regua mede o
 // desenho real: o cartao tem de caber no tampo longe do numero da mesa, da pilha de
-// tokens, do teclado do sub e da plaquinha do agente, as duas linhas tem de caber na
-// face sem cortar o texto, e cada mesa lateral mostra exatamente um cartao por quadro,
-// no lugar certo para o modo do boneco.
+// tokens, do teclado do sub e da plaquinha do agente, as duas linhas tem de sair da
+// tabela de glifos ponto a ponto, e cada mesa lateral mostra exatamente um cartao por
+// quadro, no lugar certo para o modo do boneco.
 (function () {
   var PLATE = '#e9e6dd';
-  var W = 13, H = 11, LX = 1, LY = 1, HX = 24, HY = 14;
+  var INK = '#1a1a22';
+  var W = 17, H = 13, LX = 1, LY = -1, HX = 24, HY = 14;
+  var LINE1 = 1, LINE2 = 7, GW = 3, GH = 5, GAP = 1;
+  // Copia da PRISM_FONT de public/js/scene.js: a regua compara o quadro desenhado com
+  // esta tabela, entao mudar a fonte sem re-medir a largura do tampo quebra aqui.
+  var FONT = {
+    S: ['.##', '#..', '.#.', '..#', '##.'],
+    I: ['###', '.#.', '.#.', '.#.', '###'],
+    D: ['##.', '#.#', '#.#', '#.#', '##.'],
+    E: ['###', '#..', '##.', '#..', '###'],
+    K: ['#.#', '##.', '#..', '##.', '#.#'],
+    T: ['###', '.#.', '.#.', '.#.', '.#.'],
+    A: ['.#.', '#.#', '###', '#.#', '#.#']
+  };
   var DESK_XS = [132, 222, 326, 416];
   var FIRST_DESK_Y = 112, ROW_PITCH = 100;
   var ARTE_TOP = 4, ARTE_H = 36;   // a mesa 56x36 desenhada em (dx, dy-4)
   var PLATE_TOP = 15, TOWER_COL = 40, KB_COL = 44;
-  var board = require(path.join(ROOT, 'tools', 'lib', 'board'));
-  var medir = new board.Target(1, 1, 1);
 
   var NOMES = ['Ideias para visual fluido', 'Dominios para blog', 'Explicacao sobre sprites',
     'Conectar agente Artcraft', 'Iniciar novo projeto', 'Modelos de IA locais',
@@ -1946,22 +2013,40 @@ function assertLegJoin(legs, body, label) {
 
   function olho() {
     var t = {
-      faces: [], badges: [], lines: [], rects: [],
+      faces: [], badges: [], dots: [], rects: [], texts: [],
       rect: function (x, y, w, h, color) {
         t.rects.push({ x: x, y: y, w: w, h: h });
+        if (color === INK && w === 1 && h === 1) t.dots.push(x + ',' + y);
         if (color !== PLATE) return;
         if (w === W && h === H) t.faces.push({ x: x, y: y, w: W, h: H });
         else if (h === 9 && (w === 7 || w === 13)) t.badges.push({ x: x, y: y, w: w, h: h });
       },
-      text: function (cx, y, str, color, maxCells, size, minSize, band) {
-        if (str === 'SIDE' || str === 'DESK') {
-          t.lines.push({ cx: cx, y: y, str: str, maxCells: maxCells, size: size, band: band });
-        }
-      },
+      text: function (cx, y, str) { t.texts.push(str); },
       grid: function () {}, layer: function (k, w, h, d) { d(this); },
-      speckle: function () {}, measure: function (s, size) { return medir.measure(s, size); }
+      speckle: function () {}, measure: function () { return 0; }
     };
     return t;
+  }
+
+  // O conjunto de pontos que a tabela acima produz para `word` com o canto em (x,y).
+  function esperado(x, y, word) {
+    var out = [];
+    for (var i = 0; i < word.length; i++) {
+      var rows = FONT[word.charAt(i)];
+      assert.ok(rows, 'premissa: a fonte do prisma nao tem a letra ' + word.charAt(i));
+      for (var r = 0; r < rows.length; r++) {
+        for (var c = 0; c < rows[r].length; c++) {
+          if (rows[r].charAt(c) === '#') out.push((x + i * (GW + GAP) + c) + ',' + (y + r));
+        }
+      }
+    }
+    return out;
+  }
+
+  function iguais(a, b) {
+    if (a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
   }
 
   function tem(list, x, y) {
@@ -2001,7 +2086,7 @@ function assertLegJoin(legs, body, label) {
     assert.strictEqual(tg.badges.length, 1, 'mesa ' + (i + 1) + ': nenhum numero na mesa');
     assert.ok(!solapa(f, tg.badges[0]), 'mesa ' + (i + 1) + ': o cartao cobre o numero da mesa');
 
-    ['qoder', 'antigravity', 'claude'].forEach(function (agent) {
+    ['qoder', 'antigravity', 'claude', 'bionic'].forEach(function (agent) {
       var pe = olho();
       base.plate(pe, dx + 28, dy + PLATE_TOP, agent);
       assert.ok(pe.rects.length > 0, 'mesa ' + (i + 1) + ': plaquinha de ' + agent + ' sem placa');
@@ -2010,18 +2095,28 @@ function assertLegJoin(legs, body, label) {
         pe.rects[0].y + '..' + (pe.rects[0].y + pe.rects[0].h) + ')');
     });
 
-    assert.strictEqual(e.lines.length, 2, 'mesa ' + (i + 1) + ': o cartao nao tem as duas linhas');
-    assert.strictEqual(e.lines[0].str, 'SIDE', 'mesa ' + (i + 1) + ': primeira linha do cartao');
-    assert.strictEqual(e.lines[1].str, 'DESK', 'mesa ' + (i + 1) + ': segunda linha do cartao');
-    for (var ln = 0; ln < 2; ln++) {
-      var line = e.lines[ln];
-      assert.strictEqual(line.cx, f.x + W / 2, 'mesa ' + (i + 1) + ': linha fora do centro');
-      assert.ok(line.y >= f.y && line.y + line.band <= f.y + H, 'mesa ' + (i + 1) + ': a linha "' +
-        line.str + '" (' + line.y - f.y + '..' + (line.y + line.band - f.y) + ') sai da face do cartao');
-      var largo = medir.measure(line.str, line.size);
-      assert.ok(largo <= line.maxCells, 'mesa ' + (i + 1) + ': "' + line.str + '" mede ' +
-        largo.toFixed(1) + ' celulas para ' + line.maxCells + ' disponiveis (sai cortado em "..")');
+    // SIDE / TASK como glifos de uma celula por ponto, e nada de fonte do sistema.
+    assert.deepStrictEqual(e.texts, [], 'mesa ' + (i + 1) + ': o cartao usou target.text, ' +
+      'que no iPad 2 e Arial de 6 px e no render do PC cai em pontos de 1,28 px');
+    var linhas = esperado(f.x + 1, f.y + LINE1, 'SIDE').concat(esperado(f.x + 1, f.y + LINE2, 'TASK'));
+    assert.ok(iguais(e.dots.slice().sort(), linhas.slice().sort()), 'mesa ' + (i + 1) + ': os ' +
+      'pontos do cartao nao sao a tabela de glifos (' + e.dots.length + ' para ' + linhas.length + ')');
+    var topo = 1e9, fundo = -1e9, esq = 1e9, dir = -1e9;
+    for (var d = 0; d < e.dots.length; d++) {
+      var p = e.dots[d].split(',');
+      topo = Math.min(topo, +p[1]);
+      fundo = Math.max(fundo, +p[1]);
+      esq = Math.min(esq, +p[0]);
+      dir = Math.max(dir, +p[0]);
     }
+    assert.ok(esq >= f.x + 1 && dir <= f.x + W - 2, 'mesa ' + (i + 1) + ': a letra encosta na ' +
+      'borda do cartao (' + (esq - f.x) + '..' + (dir - f.x) + ' para a face 1..' + (W - 2) + ')');
+    assert.ok(topo >= f.y + 1 && fundo <= f.y + H - 2, 'mesa ' + (i + 1) + ': a letra sai da face ' +
+      '(' + (topo - f.y) + '..' + (fundo - f.y) + ' para a face 1..' + (H - 2) + ')');
+    assert.strictEqual(fundo - topo + 1, LINE2 - LINE1 + GH, 'mesa ' + (i + 1) + ': as duas linhas ' +
+      'nao somam ' + (LINE2 - LINE1 + GH) + ' celulas de altura');
+    assert.strictEqual(dir - esq + 1, GW * 4 + GAP * 3, 'mesa ' + (i + 1) + ': a palavra nao tem ' +
+      (GW * 4 + GAP * 3) + ' celuras de largura');
   }
 
   // Cartao parado nao e cartao mudo: com chat comum do lado ele nao aparece.
@@ -2033,7 +2128,7 @@ function assertLegJoin(legs, body, label) {
   base.prismInHand(semSessao, { desk: 0, mode: 'leaving', session: null, x: 100, feet: 200 });
   assert.strictEqual(semSessao.faces.length, 0, 'mesa sem sessao draw prisma');
   console.log('ok  prisma no tampo: dentro da mesa, longe do numero, da pilha, do teclado ' +
-    'e da plaquinha, com SIDE / DESK inteiros');
+    'e da plaquinha, com SIDE / TASK em glifos de uma celula por ponto');
 
   // B) A sala viva: um cartao por mesa lateral por quadro, no tampo ou na mao conforme o
   //    modo, e o cartao carregado nunca tapa um numero de peito nem o da mesa vizinha.
