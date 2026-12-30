@@ -1,8 +1,12 @@
 # Changelog
 
-All notable changes to this project are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+Este arquivo documenta as mudanças notáveis do projeto. O formato segue
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) e o projeto usa
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Os textos públicos do repositório são **em português primeiro**, com espelho em inglês ao lado
+(`README.en.md`, `CONTRIBUTING.en.md`, `SECURITY.en.md`). Este histórico não é reescrito: as
+entradas já publicadas ficam no idioma em que foram escritas e as novas entram em português.
 
 ## [Unreleased]
 
@@ -132,6 +136,18 @@ All notable changes to this project are documented here. The format follows
   empty cache: 6/6 `sideChat` ids `true` (first probe 5 ms, rest 0 ms), 3 main chats `false`.
 
 ### Changed
+
+- **A página pública passou a ler em português primeiro.** Pedido do Yury em 2026-12-30 ("tive um
+  estalo de deixar a pagina prioritariamente em portugues... e embaixo em ingles"). `README.md` era
+  inglês com `README.pt-BR.md` de espelho; agora o arquivo principal — o que o GitHub mostra ao abrir
+  o repositório — é o português, e o inglês virou espelho com sufixo `.en.md`: `README.en.md`,
+  `CONTRIBUTING.en.md`, `SECURITY.en.md`. Cada um dos seis abre com a linha de troca de idioma e com
+  a mesma estrutura de seções do lado português, para quem troca de idioma não cair numa página mais
+  velha que a outra. `README.pt-BR.md` deixou de existir: o texto subiu para `README.md`. Na subida
+  o espelho português, que estava uma rodada atrás do inglês, pegou as duas diferenças — `node
+  tools/check-all.js` em Verificação (no lugar do laço `for c in ...`) e a linha `.github/` no layout
+  do repositório. `CHANGELOG.md` e `STATUS.md` ficam como registro: entradas novas em português, as
+  já escritas não são reescritas. Nada em `tools/` lê os arquivos de doc, então nenhuma suíte mudou.
 
 - **A finished side task empties its desk once he has read it.** Asked for on 2026-12-28 ("quando
   abro uma side task, abre uma janelinha do lado… eu queria que quando fechasse ou finalizasse a

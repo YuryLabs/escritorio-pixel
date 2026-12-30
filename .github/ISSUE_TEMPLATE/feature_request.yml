@@ -1,46 +1,47 @@
-name: "Ask for a feature"
-description: "A new pose, a new signal on the floor, a new reader, a new panel control."
+name: "Pedir uma funcionalidade (Ask for a feature)"
+description: "Uma pose nova, um sinal novo no chão da sala, um leitor novo, um controle novo no painel."
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Before writing the request, keep the two hard rules in mind — they decide most design
-        questions here: **no dependency may be added**, and **every byte shipped to the browser
-        must stay ES5** so an iPad 2 from 2011 can parse it.
+        Antes de escrever o pedido, tenha as duas regras duras em mente — elas decidem quase todo
+        design aqui: **nenhum pacote pode ser adicionado** e **todo byte enviado ao navegador
+        continua ES5**, para um iPad 2 de 2011 conseguir interpretar.
+        *(No dependency may be added, and every byte shipped to the browser must stay ES5.)*
   - type: textarea
     id: problem
     attributes:
-      label: What is missing on the floor today
-      description: The concrete situation you hit, not the solution you already picked.
-      placeholder: When three subagents run on one chat I cannot tell how many are working.
+      label: O que falta na sala hoje (What is missing on the floor today)
+      description: A situação concreta que você pegou, não a solução que você já escolheu.
+      placeholder: Quando três subagentes rodam num mesmo chat eu não consigo dizer quantos estão trabalhando.
     validations:
       required: true
   - type: textarea
     id: solution
     attributes:
-      label: What you would like to see
-      description: Behaviour, not implementation. Mention the sprite, balloon or plate involved if you know it.
+      label: O que você gostaria de ver (What you would like to see)
+      description: Comportamento, não implementação. Cite o sprite, o balão ou a plaqueta envolvidos se você souber.
     validations:
       required: true
   - type: dropdown
     id: rules
     attributes:
-      label: Does your idea stay inside the two rules?
-      description: If it needs a package or modern JavaScript, say so and explain why — that discussion is welcome, it just needs to happen first.
+      label: A ideia fica dentro das duas regras? (Does your idea stay inside the two rules?)
+      description: Se precisa de pacote ou de JavaScript moderno, diga e explique por quê — essa discussão é bem-vinda, só precisa acontecer antes.
       options:
-        - "Yes: native Node and ES5 only"
-        - "It needs a dependency (explain below)"
-        - "It needs syntax Safari 9 cannot parse (explain below)"
+        - "Sim: só Node nativo e ES5"
+        - "Precisa de uma dependência (explico abaixo)"
+        - "Precisa de sintaxe que o Safari 9 não interpreta (explico abaixo)"
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives you considered
-      description: Including "do nothing", if that is a reasonable outcome.
+      label: Alternativas que você considerou (Alternatives you considered)
+      description: Incluindo "não fazer nada", se esse for um desfecho razoável.
   - type: textarea
     id: evidence
     attributes:
-      label: Sketch or reference
-      description: A drawing, a screenshot with annotations, or a frame from another game that shows the feel you want.
+      label: Rascunho ou referência (Sketch or reference)
+      description: Um desenho, um print anotado ou um quadro de outro jogo que mostre a sensação que você quer.

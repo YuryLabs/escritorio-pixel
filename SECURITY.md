@@ -1,82 +1,86 @@
-# Security Policy
+**Português (BR)** | [English](SECURITY.en.md)
 
-Escritório Pixel is a **local** dashboard. It displays the state of coding-agent sessions running
-on your own machine to a screen you own on your own network. That single design constraint shapes
-the model below.
+# Política de segurança
 
-## What the process actually does
+Escritório Pixel é um painel **local**. Ele mostra o estado das sessões de agentes de código que
+rodam na sua própria máquina para uma tela sua, na sua própria rede. É essa única restrição de
+projeto que desenha o modelo abaixo.
 
-- Binds `0.0.0.0:3000` so a tablet on the LAN can reach it, and serves a page that opens one
-  WebSocket to `/ws`.
-- Reads agent state from disk: the Qoder SQLite database opened with `readOnly: true`, and
-  Antigravity `annotations/*.pbtxt` plus task files. There is no write path to either.
-- Accepts `POST /state` from its own hook script and `POST /api/*` from the `/config` panel.
-- Never talks to any external host: no telemetry, no update check, no CDN, no remote asset. The
-  page's only network peer is the machine running the server.
+## O que o processo realmente faz
 
-## Access control
+- Escuta em `0.0.0.0:3000` para um tablet na LAN conseguir chegar, e serve uma página que abre um
+  único WebSocket em `/ws`.
+- Lê estado de agente no disco: o banco SQLite do Qoder aberto com `readOnly: true`, e os
+  `annotations/*.pbtxt` do Antigravity mais os arquivos de tarefa. Não existe caminho de escrita
+  para nenhum dos dois.
+- Aceita `POST /state` do próprio script de hook e `POST /api/*` do painel `/config`.
+- Nunca fala com host externo: telemetria não, checagem de atualização não, CDN não, asset remoto
+  não. O único par de rede da página é a máquina onde o servidor roda.
 
-| Surface | Who can use it |
+## Controle de acesso
+
+| Superfície | Quem pode usar |
 | :--- | :--- |
-| `GET /`, `GET /config`, static assets, `/ws` snapshot | any host on the LAN (this is the point of the product) |
-| `POST /state` | loopback only (`127.0.0.0/8`, `::1`, `::ffff:127.x`) — `tools/check-server.js` asserts a LAN address gets `403` (the case is skipped on a machine with no local adapter) |
-| `POST /api/*` (theme, view, language, cleanup, hook status writes) | loopback only |
+| `GET /`, `GET /config`, assets estáticos, snapshot em `/ws` | qualquer host da LAN (é esse o objetivo do produto) |
+| `POST /state` | só loopback (`127.0.0.0/8`, `::1`, `::ffff:127.x`) — `tools/check-server.js` assere que endereço de LAN leva `403` (o caso é pulado em máquina sem adaptador local) |
+| `POST /api/*` (tema, vista, idioma, limpeza, escrita do status de hook) | só loopback |
 
-Request bodies for the mutation routes are capped at 8 192 bytes, matching the ceiling the hook
-script enforces on its own side.
+O corpo das rotas de mutação é limitado a 8 192 bytes, o mesmo teto que o script de hook impõe do
+próprio lado.
 
-## Data exposure
+## Exposição de dados
 
-The snapshot sent to the browser carries, per desk: an integer desk number, an agent tag, a short
-display label (chat title or folder basename), a state enum, a token count, and helper counts
-(`sub`, `sup`). **Prompts, transcripts, tool arguments, file contents, and secrets are never
-serialized to the client.** The payload is bounded — the persisted state file keeps at most
-`STATE_MAX` (18) desks, the Antigravity reader caps titles at `TITLE_MAX` (120) characters, and the
-hook identifier at 64. Server-side state lives in `config/room.json` and `config/settings.json`,
-both gitignored.
+O snapshot mandado ao navegador carrega, por mesa: um número inteiro de mesa, uma etiqueta de
+agente, um rótulo curto de exibição (título do chat ou nome da pasta), um estado do enum, a
+contagem de tokens e a contagem de ajuda (`sub`, `sup`). **Prompt, transcrição, argumento de
+ferramenta, conteúdo de arquivo e segredo nunca são serializados para o cliente.** O payload é
+limitado — o arquivo de estado persistido guarda no máximo `STATE_MAX` (18) mesas, o leitor do
+Antigravity corta título em `TITLE_MAX` (120) caracteres e o identificador de hook em 64. O estado
+do lado do servidor fica em `config/room.json` e `config/settings.json`, os dois no gitignore.
 
-The hook script answers `{}` on stdout immediately and posts with a 100 ms timeout, always exiting
-`0`. A crashed or firewalled dashboard cannot block or corrupt an agent turn.
+O script de hook responde `{}` no stdout na hora e faz o `POST` com timeout de 100 ms, sempre
+saindo com código `0`. Um painel quebrado ou bloqueado por firewall não consegue travar nem
+corromper o turno de um agente.
 
-## Hook installation
+## Instalação dos hooks
 
-`tools/install-hooks.js` merges its own entries into `~/.qoder/settings.json` and
-`~/.gemini/config/hooks.json` **by marker**, writes a dated backup first, and is reversible with
-`--remove`. It never touches the Qoder database and never writes anywhere else under `~/.gemini`.
-It refuses to run without explicit human approval, and `tools/check-install.js` runs the whole
-merge against copies in `os.tmpdir()`.
+`tools/install-hooks.js` mescla as entradas dele em `~/.qoder/settings.json` e
+`~/.gemini/config/hooks.json` **por marcador**, grava backup datado antes, e é reversível com
+`--remove`. Ele nunca toca o banco do Qoder e nunca escreve em mais lugar nenhum dentro de
+`~/.gemini`. Ele se recusa a rodar sem aprovação humana explícita, e `tools/check-install.js` roda
+a mescla inteira contra cópias em `os.tmpdir()`.
 
-## Threat model — what this project does *not* protect against
+## Modelo de ameaça — contra o que este projeto *não* protege
 
-1. **Anyone on your LAN who can route to port 3000 can read your chat titles.** Labels and states
-   are visible without authentication. Do not expose this port beyond a trusted network, do not
-   port-forward it, and do not put it behind a public reverse proxy. If your network is shared,
-   keep the tablet on the same machine (`localhost`) or close the server.
-2. **A local process can post fake state.** The loopback guard restricts *who*, not *what*; any
-   program already running as your user can drive the floor. That is acceptable because the only
-   consequence is cosmetic, and the alternative — a token the hook has to carry — would mean
-   storing a secret in a config file.
-3. **The dashboard trusts its own config files.** `config/settings.json` is written only by
-   loopback requests and is gitignored; protect it like any other local file.
-4. **The iPad 2 client is old.** Safari 9 has no modern TLS, so the LAN link is plain HTTP by
-   design. Confidential content does not cross that link (see "Data exposure"); anything else
-   should not be shown on this screen.
+1. **Quem estiver na sua LAN e rotear até a porta 3000 lê os títulos dos seus chats.** Rótulos e
+   estados ficam visíveis sem autenticação. Não exponha essa porta fora de uma rede confiável, não
+   faça port-forward dela, não coloque atrás de proxy reverso público. Se a rede é compartilhada,
+   deixe o tablet na mesma máquina (`localhost`) ou desligue o servidor.
+2. **Um processo local pode publicar estado falso.** A trava de loopback restringe *quem*, não
+   *o quê*; qualquer programa já rodando com o seu usuário mexe no chão da sala. Isso é aceitável
+   porque a única consequência é cosmética, e a alternativa — um token que o hook teria que carregar
+   — significaria guardar um segredo num arquivo de configuração.
+3. **O painel confia nos próprios arquivos de configuração.** `config/settings.json` só é escrito
+   por requisição de loopback e fica no gitignore; proteja-o como qualquer arquivo local.
+4. **O cliente iPad 2 é velho.** Safari 9 não tem TLS moderno, então o link na LAN é HTTP puro por
+   projeto. Conteúdo confidencial não passa por esse link (veja "Exposição de dados"); qualquer
+   outra coisa não deveria aparecer nessa tela.
 
-If you need the floor on an untrusted network, tunnel it yourself (e.g. an SSH or WireGuard
-interface) rather than adding an auth layer here — authentication would push a credential onto a
-2011 tablet that cannot store one safely.
+Se você precisa da sala numa rede não confiável, faça o túnel você mesmo (interface SSH ou
+WireGuard, por exemplo) em vez de adicionar camada de autenticação aqui — autenticação empurraria
+uma credencial para um tablet de 2011 que não consegue guardar uma com segurança.
 
-## Reporting a vulnerability
+## Reportando uma vulnerabilidade
 
-Open a private security advisory on the repository
-(`YuryLabs/escritorio-pixel` → Security → Report a vulnerability) instead of a public issue.
-Include the commit or release tag, the OS and Node version, and the smallest reproduction. This is
-a personal project with no formal SLA; you can expect an acknowledgement within a week.
+Abra um *private security advisory* no repositório (`YuryLabs/escritorio-pixel` → Security →
+Report a vulnerability) em vez de uma issue pública. Inclua o commit ou a tag do release, o SO e a
+versão do Node, e a menor reprodução possível. Este é um projeto pessoal, sem SLA formal; dá para
+esperar uma resposta dentro de uma semana.
 
-## Supported versions
+## Versões suportadas
 
-| Version | Supported |
+| Versão | Suportada |
 | :--- | :--- |
-| `main` | yes |
-| latest tagged release | yes |
-| older tags | best effort |
+| `main` | sim |
+| release taggeada mais recente | sim |
+| tags anteriores | melhor esforço |

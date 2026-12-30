@@ -1,60 +1,62 @@
-name: "Report a bug"
-description: "The floor renders wrong, a desk is stuck, a hook does not fire, or a suite fails."
+name: "Reportar um bug (Report a bug)"
+description: "A sala renderiza errado, uma mesa trava, um hook não dispara ou uma suíte falha."
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Two things make a bug here fixable fast: the **verbatim** output of the failing suite and
-        a **picture** of the floor. Please include both.
+        Duas coisas fazem um bug aqui ser corrigido rápido: a saída **verbatim** da suíte que falhou
+        e uma **foto** da sala. Por favor mande as duas.
+        *(Two things make a bug here fixable fast: the verbatim output of the failing suite and a
+        picture of the floor.)*
   - type: textarea
     id: what
     attributes:
-      label: What happened
-      description: One or two sentences. What you saw versus what you expected.
-      placeholder: The supervisor's head disappears behind the state balloon on desk 3.
+      label: O que aconteceu (What happened)
+      description: Uma ou duas frases. O que você viu versus o que esperava.
+      placeholder: A cabeça do supervisor some atrás do balão de estado na mesa 3.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Steps to reproduce
-      description: Exact commands, including the mode (`--demo`, `--test` or live) and any `ESCRITORIO_*` variable you set.
+      label: Passos para reproduzir (Steps to reproduce)
+      description: Comandos exatos, incluindo o modo (`--demo`, `--test` ou ao vivo) e qualquer variável `ESCRITORIO_*` que você tenha definido.
       value: |
         1. `node server.js --demo`
-        2. Open `http://localhost:3000/` …
+        2. Abra `http://localhost:3000/` …
     validations:
       required: true
   - type: textarea
     id: output
     attributes:
-      label: Verbatim output
-      description: Paste the tail of `node tools/check-all.js` (or the server's stderr) unchanged. Do not summarize it.
+      label: Saída verbatim (Verbatim output)
+      description: Cole o final de `node tools/check-all.js` (ou o stderr do servidor) sem mudar nada. Não resuma.
       render: shell
     validations:
       required: true
   - type: dropdown
     id: surface
     attributes:
-      label: Where does it show up?
+      label: Onde aparece? (Where does it show up?)
       options:
         - iPad 2 (Safari 9)
-        - Desktop browser
-        - `/config` panel
-        - The server / a hook
-        - A check suite
+        - Navegador no PC (Desktop browser)
+        - Painel `/config`
+        - Servidor / hook
+        - Uma suíte de check
     validations:
       required: true
   - type: input
     id: versions
     attributes:
-      label: Version and platform
-      description: Output tag or commit (`git rev-parse --short HEAD`), `node -v`, OS.
+      label: Versão e plataforma (Version and platform)
+      description: Tag ou commit (`git rev-parse --short HEAD`), `node -v`, SO.
       placeholder: "0.2.0 / a1b2c3d — Node 26.14 — Windows 11 24H2"
     validations:
       required: true
   - type: textarea
     id: shots
     attributes:
-      label: Screenshots
-      description: Drag in a photo of the tablet or a `node tools/preview.js out.png 2 0 330 21 niteroi pt-BR` render. A photo of the real iPad 2 is the most useful artifact in this project.
+      label: Prints (Screenshots)
+      description: Arraste uma foto do tablet ou um render de `node tools/preview.js out.png 2 0 330 21 niteroi pt-BR`. A foto do iPad 2 real é o artefato mais útil deste projeto.

@@ -1,101 +1,121 @@
-# Contributing
+**Português (BR)** | [English](CONTRIBUTING.en.md)
 
-Escritório Pixel has two rules that decide almost every design question. Everything else in
-this file exists to keep them true while the project grows.
+# Contribuindo
 
-## The two inviolable rules
+Escritório Pixel tem duas regras que decidem quase toda pergunta de design. Todo o resto deste
+arquivo existe para mantê-las verdadeiras enquanto o projeto cresce.
 
-1. **Zero external dependencies.** No `npm install`, no lockfile, no build step. The server runs
-   on native Node modules only (`node:sqlite`, `http`, `fs`, `zlib`, `crypto`, `os`, `path`) and
-   the browser runs on files served straight from disk. A PR that adds a package is rejected on
-   sight — if a dependency buys you something important, show how to do it in ~40 lines instead.
-2. **iPad 2 is a first-class target.** The tablet runs iOS 9.3.5 / Safari 9, so every file in
-   `public/js/*.js` must be pure ES5: `var`, `function`, no `let`/`const`, no arrow functions, no
-   `class`, no template literals, no `fetch`, no `Promise`, no optional chaining. This is enforced
-   by `node tools/check-es5.js`, not by custom. Server-side files (`server.js`, `lib/`, `tools/`)
-   may use modern Node but the house style there is `var` and small functions too.
+## As duas regras invioláveis
 
-## Getting oriented
+1. **Zero dependência externa.** Nada de `npm install`, nada de lockfile, nada de build step. O
+   servidor roda só com módulos nativos do Node (`node:sqlite`, `http`, `fs`, `zlib`, `crypto`,
+   `os`, `path`) e o navegador roda com arquivos servidos direto do disco. PR que adiciona pacote
+   é recusado de cara — se uma dependência compra algo importante, mostre como fazer isso em
+   ~40 linhas.
+2. **iPad 2 é alvo de primeira classe.** O tablet roda iOS 9.3.5 / Safari 9, então todo arquivo em
+   `public/js/*.js` tem que ser ES5 puro: `var`, `function`, sem `let`/`const`, sem arrow, sem
+   `class`, sem template literal, sem `fetch`, sem `Promise`, sem optional chaining. Isso é vigiado
+   por `node tools/check-es5.js`, não por costume. Os arquivos de servidor (`server.js`, `lib/`,
+   `tools/`) podem usar Node moderno, mas o estilo da casa lá também é `var` e funções pequenas.
 
-```bash
-node server.js --demo     # a floor with fake sessions; touches no disk
-node server.js            # live mode on :3000, reads Qoder + Antigravity state
-node tools/preview.js out.png 2 0 330 21 niteroi pt-BR   # still of the whole room
-```
-
-`tools/preview.js` takes: output path, integer scale, start offset (ms), duration (ms), hour,
-window view, language, plus `--clean` and `--idle`. It renders through the same
-`tools/lib/board.js` the checks use, so a screenshot and a ruler agree.
-
-The screenshots in the READMEs and in the releases use `en`, so the showcase reads as one
-language. The same frame in Portuguese or Spanish is that last argument changed — desk names,
-state balloons and all go through `translateLabel` / `translateDoing` in `public/js/scene.js`,
-so a print never needs a second renderer.
-
-## Verify before you open a PR
+## Se orientando
 
 ```bash
-node tools/check-all.js        # all twelve suites, non-zero exit on first failure
-node tools/check-all.js scene  # one suite
+node server.js --demo     # sala com sessões falsas; não encosta no disco
+node server.js            # modo ao vivo na :3000, lê o estado de Qoder + Antigravity
+node tools/preview.js out.png 2 0 330 21 niteroi pt-BR   # retrato da sala inteira
 ```
 
-| Suite | Guards |
+`tools/preview.js` recebe: caminho de saída, escala inteira, offset inicial (ms), duração (ms),
+hora, vista da janela e idioma, mais `--clean` e `--idle`. Ele renderiza pelo mesmo
+`tools/lib/board.js` que os checks usam, então print e régua concordam.
+
+Os prints da vitrine e dos releases saem com `en`, para a galeria ler como um idioma só. O mesmo
+quadro em português ou espanhol é só trocar o último argumento — nomes de mesa, balões de estado e
+tudo passam por `translateLabel` / `translateDoing` em `public/js/scene.js`, então um print nunca
+precisa de um segundo renderizador.
+
+## Verifique antes de abrir um PR
+
+```bash
+node tools/check-all.js        # as doze suítes, código != 0 na primeira falha
+node tools/check-all.js scene  # uma suíte só
+```
+
+| Suíte | O que ela guarda |
 | :--- | :--- |
-| `es5` | ES5 purity of `public/js/` |
-| `config` | settings enums, defaults and persistence |
-| `scene` | desk geometry, helper anchors, paint order, badges, traffic, balloons |
-| `sessions` / `room` | the agent-neutral session format and how desks are built |
-| `hook` | the hook answers immediately, posts state, never blocks an agent |
-| `antigravity` / `qoder` / `bionic` | the read-only disk readers |
-| `server` / `live` | HTTP/WS surface and a floor assembled from real hook traffic |
-| `install` | the hook installer only touches its own marked entries |
+| `es5` | pureza ES5 de `public/js/` |
+| `config` | enums, padrões e persistência das configurações |
+| `scene` | geometria das mesas, âncoras dos helpers, ordem de pintura, crachás, trânsito, balões |
+| `sessions` / `room` | o formato de sessão neutro entre agentes e como as mesas são montadas |
+| `hook` | o hook responde na hora, manda o aviso e nunca bloqueia um agente |
+| `antigravity` / `qoder` / `bionic` | os leitores de disco somente leitura |
+| `server` / `live` | a superfície HTTP/WS e a sala montada com tráfego real de hook |
+| `install` | o instalador de hooks mexe só nas entradas marcadas dele |
 
-Checks must not write outside `os.tmpdir()`, must not bind a fixed port, and must never restart
-the server on :3000. Keep that contract in any new suite.
+Check não pode escrever fora de `os.tmpdir()`, não pode fixar porta e não pode reiniciar o servidor
+da :3000. Mantenha esse contrato em qualquer suíte nova.
 
-## Measure, don't eyeball
+## Meça, não olhe no olho
 
-The single most useful habit in this repository: **when you place something on the floor, record
-its pixel rect and assert on it.** `tools/lib/board.js` gives a target with `rect`, `grid`,
-`layer`, `text` and `measure`; a check can wrap it in a recorder and search a real frame for the
-sprite key it cares about. That is how the supervisor position was settled — three moves, each one
-justified by a measured balloon width and head box written into
-[STATUS.md](STATUS.md), not by how the picture looked.
+O hábito mais útil deste repositório: **quando você coloca algo no chão da sala, registre o retângulo
+em pixels e asserite nele.** `tools/lib/board.js` dá um alvo com `rect`, `grid`, `layer`, `text` e
+`measure`; um check pode enrolar isso num gravador e procurar a chave de sprite certa num quadro real.
+Foi assim que a posição do supervisor foi decidida — três mudanças, cada uma justificada por uma
+largura de balão e uma caixa de cabeça medidas e escritas em [STATUS.md](STATUS.md), não por como a
+imagem parecia.
 
-Consequences to keep in mind when touching `public/js/scene.js`:
+Consequências a ter em mente ao mexer em `public/js/scene.js`:
 
-- Paint order carries meaning: floor traffic → pre-visit walkers → chair → seated owner → desk →
-  keyboard → state balloon → sub → nameplates. Changing it changes what occludes what.
-- The art atlas is served from `public/office-art.json`; positions are in sprite *cells*, not
-  pixels, and `Compose.dress` returns `{w, h, cells, rise, top}` that callers depend on.
-- Sprite files use `@mark` anchors for layering. `mirror()` runs last, so an asymmetric hairstyle
-  flips with the body.
+- A ordem de pintura carrega significado: trânsito do chão → quem está a caminho → cadeira → dono
+  sentado → mesa → teclado → balão de estado → sub → plaquetas de nome. Mudar isso muda o que
+  esconde o quê.
+- O atlas de arte vem de `public/office-art.json`; as posições estão em *células* de sprite, não em
+  pixels, e `Compose.dress` devolve `{w, h, cells, rise, top}` de que os chamadores dependem.
+- Arquivos de sprite usam marcas `@mark` para o empilhamento. `mirror()` roda por último, então um
+  cabelo assimétrico vira junto com o corpo.
 
-## Changing the art
+## Mudando a arte
 
-`tools/build-art.js` compiles the pixtuoid pack plus the sprites authored in `arte/` into
-`public/office-art.json`. Files in `arte/` override a pack sprite of the same name, which is why
-the studio poses live there and the downloaded pack stays untouched.
+`tools/build-art.js` compila o pack do pixtuoid mais os sprites autorados em `arte/` em
+`public/office-art.json`. Arquivos em `arte/` sobrescrevem um sprite de mesmo nome do pack, e é por
+isso que as poses do estúdio moram lá e o pack baixado fica intacto.
 
-The pack itself sits in `referencias/`, which is **not** committed. After fetching it, run
-`node tools/build-art.js` and commit the regenerated JSON with the `.sprite` sources. If you only
-change layout math, you do not need the pack — the committed JSON is enough.
+O pack em si está em `referencias/`, que **não** é commitado. Depois de baixá-lo, rode
+`node tools/build-art.js` e commite o JSON regenerado junto com os fontes `.sprite`. Se você mexe
+só na matemática do layout, não precisa do pack — o JSON commitado basta.
 
-## Style
+## Idioma dos textos públicos
 
-- Files are LF with two-space indent, pinned by `.gitattributes` and `.editorconfig` — on a Windows
-  machine with `core.autocrlf=true` that is what keeps a diff to the lines you actually touched.
-- Code and identifiers in English. Comments and project docs in Portuguese (see
-  [STATUS.md](STATUS.md) and [docs/historico.md](docs/historico.md)).
-- Conventional Commits: `feat(studio): ...`, `fix(hook): ...`, `docs: ...`, `test: ...`. One
-  concern per commit; commit the measurement evidence in the same PR as the change it justifies.
-- Do not add a compatibility shim for an internal caller you can just update.
-- No secret, path, or machine-specific constant in `server.js` beyond the documented
-  `ESCRITORIO_*` environment overrides.
+Os documentos públicos do repositório são em **português primeiro**, com um espelho em inglês no
+mesmo nível, porque é assim que o projeto é escrito por dentro (comentários e docs em português,
+código e identificadores em inglês):
 
-## What does not belong here
+| Português (principal) | English (mirror) |
+| :--- | :--- |
+| [README.md](README.md) | [README.en.md](README.en.md) |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.en.md](CONTRIBUTING.en.md) |
+| [SECURITY.md](SECURITY.md) | [SECURITY.en.md](SECURITY.en.md) |
 
-Anything that reaches into `~/.qoder` or `~/.gemini` beyond the two hook config files that
-`tools/install-hooks.js` merges by marker (and only with the owner's explicit approval), any
-write to the Qoder database, any npm dependency, and any front-end syntax that Safari 9 cannot
-parse.
+Mude os dois lados no mesmo PR: estrutura de seções, âncoras e contagem de tabelas iguais, para o
+leitor que troca de idioma não cair numa página mais antiga que a outra. `CHANGELOG.md` é o registro
+histórico e mantém as entradas já escritas como foram.
+
+## Estilo
+
+- Arquivos em LF com indentação de dois espaços, travado por `.gitattributes` e `.editorconfig` —
+  numa máquina Windows com `core.autocrlf=true` é isso que mantém o diff nas linhas que você tocou.
+- Código e identificadores em inglês. Comentários e docs do projeto em português (veja
+  [STATUS.md](STATUS.md) e [docs/historico.md](docs/historico.md)).
+- Conventional Commits: `feat(studio): ...`, `fix(hook): ...`, `docs: ...`, `test: ...`. Uma
+  preocupação por commit; comite a evidência da medição no mesmo PR da mudança que ela justifica.
+- Não adicione shim de compatibilidade para um chamador interno que você pode só atualizar.
+- Nada de segredo, caminho ou constante de máquina em `server.js` além dos overrides documentados
+  `ESCRITORIO_*`.
+
+## O que não pertence aqui
+
+Qualquer coisa que meta a mão em `~/.qoder` ou `~/.gemini` além dos dois arquivos de configuração de
+hook que `tools/install-hooks.js` mescla por marcador (e só com a aprovação explícita do dono),
+qualquer escrita no banco do Qoder, qualquer dependência npm e qualquer sintaxe de front que o
+Safari 9 não consiga interpretar.
